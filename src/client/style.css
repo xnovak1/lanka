@@ -60,6 +60,7 @@ label {
 }
 
 input,
+select,
 button {
   font: inherit;
   min-height: 2.9rem;
@@ -71,6 +72,10 @@ button {
 
 input {
   width: 100%;
+}
+
+input,
+select {
   background: white;
 }
 
@@ -176,7 +181,7 @@ button:disabled {
   padding: 0.25rem 0;
 }
 
-.players .swatch {
+.swatch {
   flex: none;
   width: 1.4rem;
   height: 1.4rem;
@@ -211,6 +216,26 @@ button:disabled {
   margin: 0;
 }
 
+.lobby .rounds {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.lobby .rounds label {
+  margin: 0;
+}
+
+.lobby .rounds select {
+  min-width: 5rem;
+}
+
+.lobby .rounds select:disabled {
+  opacity: 1;
+  background: transparent;
+}
+
 .lobby > button {
   width: 100%;
 }
@@ -221,7 +246,122 @@ button:disabled {
 }
 
 .game {
+  position: relative;
   width: 100vw;
   height: 100vh;
   overflow: hidden;
+}
+
+.game .canvas {
+  width: 100%;
+  height: 100%;
+}
+
+/* The Map stays usable below it. */
+.hud {
+  position: absolute;
+  inset: 0.75rem 0 auto;
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  pointer-events: none;
+}
+
+.hud[hidden] {
+  display: none;
+}
+
+.hud .bar,
+.hud .outcome {
+  margin: 0;
+  padding: 0.3rem 1rem;
+  background: var(--paper);
+  border: 3px solid var(--ink);
+  border-radius: 1rem;
+  font-weight: bold;
+}
+
+.hud .bar {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.hud .countdown {
+  min-width: 2ch;
+  font-size: 1.75rem;
+  line-height: 1;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.hud .countdown.hurry {
+  color: var(--danger);
+}
+
+.hud .outcome:empty {
+  display: none;
+}
+
+.results {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+}
+
+.results:empty {
+  display: none;
+}
+
+.scores {
+  width: min(100vw - 2rem, 38rem);
+  padding: 1.5rem 2rem;
+}
+
+.scores h1 {
+  font-size: 1.75rem;
+  overflow-wrap: anywhere;
+}
+
+.scores table {
+  width: 100%;
+  margin: 1rem 0;
+  border-collapse: collapse;
+}
+
+.scores th,
+.scores td {
+  padding: 0.3rem 0.5rem;
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.scores th {
+  font-size: 0.85rem;
+}
+
+.scores :is(th, td):nth-child(2) {
+  width: 100%;
+  text-align: left;
+}
+
+.scores .player {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.scores .own td {
+  background: #ffefb8;
+  font-weight: bold;
+}
+
+.scores p {
+  margin: 0;
+  text-align: center;
 }

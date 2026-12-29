@@ -1,6 +1,6 @@
 import type { PhaseView, PlayerId } from '../../shared/protocol.ts';
 import { holding, type Buttons } from '../../shared/simulation/buttons.ts';
-import { createWorld, startRun, stepRun, type RunState, type World } from '../../shared/simulation/run.ts';
+import { createWorld, isRunOver, startRun, stepRun, type RunState, type World } from '../../shared/simulation/run.ts';
 import type { Player } from '../Player.ts';
 import { PlayerInputs } from '../PlayerInputs.ts';
 import type { Session } from '../Session.ts';
@@ -10,25 +10,34 @@ import type { Phase, PhaseMessage } from './Phase.ts';
 /** 30 broadcasts a second. */
 const STEPS_PER_BROADCAST = 2;
 
+export interface RunOptions {
+  /** Who runs. Everyone else in the Session watches. */
+  playerIds: readonly PlayerId[];
+  view: Extract<PhaseView, { name: 'run' }>;
+  /** Called once with how the Run ended. Moves the Session on. */
+  ended(state: RunState): void;
+}
+
 /** Simulates a Run from the inputs of its Players, and tells everyone in the Session how it goes. */
 export class RunPhase implements Phase {
   readonly #session: Session;
+  readonly #options: RunOptions;
   readonly #world: World;
   readonly #inputs = new Map<PlayerId, PlayerInputs>();
   readonly #stopTimer: () => void;
   #state: RunState;
 
-  constructor(session: Session) {
+  constructor(session: Session, options: RunOptions) {
     this.#session = session;
+    this.#options = options;
     this.#world = createWorld(session.options.map);
-    const playerIds = session.players.map((player) => player.id);
-    this.#state = startRun(this.#world, playerIds);
-    for (const id of playerIds) this.#inputs.set(id, new PlayerInputs());
+    this.#state = startRun(this.#world, options.playerIds);
+    for (const id of options.playerIds) this.#inputs.set(id, new PlayerInputs());
     this.#stopTimer = everyStep(session.options.clock, () => this.#step());
   }
 
   view(): PhaseView {
-    return { name: 'run' };
+    return this.#options.view;
   }
 
   handle(player: Player, message: PhaseMessage): void {
@@ -51,7 +60,9 @@ export class RunPhase implements Phase {
     const held: Record<PlayerId, Buttons> = {};
     for (const [id, inputs] of this.#inputs) held[id] = inputs.take(step);
     this.#state = stepRun(this.#world, this.#state, held);
-    if (step % STEPS_PER_BROADCAST === 0) this.#broadcast();
+    const isOver = isRunOver(this.#state);
+    if (isOver || step % STEPS_PER_BROADCAST === 0) this.#broadcast();
+    if (isOver) this.#options.ended(this.#state);
   }
 
   #broadcast(): void {

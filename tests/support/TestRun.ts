@@ -1,7 +1,8 @@
+import type { RoundCount } from '../../src/shared/protocol.ts';
 import type { GameMap } from '../../src/shared/simulation/GameMap.ts';
 import type { Button } from '../../src/shared/simulation/buttons.ts';
 import type { Body } from '../../src/shared/simulation/movement.ts';
-import type { RunState } from '../../src/shared/simulation/run.ts';
+import { isRunOver, type Outcome, type RunState } from '../../src/shared/simulation/run.ts';
 import { STEPS_PER_SECOND } from '../../src/shared/simulation/tuning.ts';
 import type { FakePlayer } from './FakePlayer.ts';
 import { TestServer } from './TestServer.ts';
@@ -14,16 +15,24 @@ export class TestRun {
   readonly server: TestServer;
   readonly players: readonly FakePlayer[];
   readonly ids: readonly string[];
+  readonly code: string;
   state!: RunState;
+  /** How long ago the Run ended, if that was before the time a test asked for. */
+  #endedAgo = 0;
 
-  private constructor(server: TestServer, players: FakePlayer[], ids: string[]) {
+  private constructor(server: TestServer, code: string, players: FakePlayer[], ids: string[]) {
+    this.code = code;
     this.server = server;
     this.players = players;
     this.ids = ids;
   }
 
   /** Starts a Run on this Map, or on the first Map. */
-  static async start({ map, players: count = 1 }: { map?: GameMap; players?: number } = {}): Promise<TestRun> {
+  static async start({
+    map,
+    players: count = 1,
+    rounds = 20,
+  }: { map?: GameMap; players?: number; rounds?: RoundCount } = {}): Promise<TestRun> {
     const server = await TestServer.start(map && { map });
     const host = await server.connect();
     const { playerId, session } = await host.create('Player 1');
@@ -33,11 +42,28 @@ export class TestRun {
       ids.push((await player.join(session.code, `Player ${number}`)).playerId);
       players.push(player);
     }
-    host.send({ type: 'start' });
-    for (const player of players) await player.session(({ phase }) => phase.name === 'run');
-    const run = new TestRun(server, players, ids);
-    await run.wait(STEPS_PER_BROADCAST);
+    host.send({ type: 'choose-rounds', rounds });
+    const run = new TestRun(server, session.code, players, ids);
+    await run.playAgain();
     return run;
+  }
+
+  /** Starts a Match from the Lobby, and with it its first Run. */
+  async playAgain(): Promise<void> {
+    this.players[0]!.send({ type: 'start' });
+    await this.#began();
+  }
+
+  /** Lets the scores pass, and with that begins the next Run. */
+  async next(): Promise<void> {
+    this.server.clock.advance(5000 - this.#endedAgo);
+    await this.#began();
+  }
+
+  async #began(): Promise<void> {
+    for (const player of this.players) await player.session(({ phase }) => phase.name === 'run');
+    this.state = { step: 0, runners: {} };
+    await this.wait(STEPS_PER_BROADCAST);
   }
 
   /** Everyone holds these buttons from the next step on, one list per Player, for this many steps. */
@@ -48,16 +74,22 @@ export class TestRun {
     return this.wait(steps);
   }
 
-  /** Lets time pass without sending inputs. Returns where the first Player is then. */
+  /** Lets time pass without sending inputs, or until the Run ends. Returns where the first Player is then. */
   async wait(steps: number): Promise<Body> {
     if (steps % STEPS_PER_BROADCAST !== 0) throw new Error('Use an even number of steps');
-    const end = (this.state?.step ?? 0) + steps;
+    const end = this.state.step + steps;
     for (const player of this.players) await player.settled();
     this.server.clock.advance((steps * 1000) / STEPS_PER_SECOND);
     for (const player of this.players) {
-      this.state = (await player.next('run', ({ state }) => state.step === end)).state;
+      this.state = (await player.next('run', ({ state }) => state.step === end || isRunOver(state))).state;
     }
+    this.#endedAgo = ((end - this.state.step) * 1000) / STEPS_PER_SECOND;
     return this.body();
+  }
+
+  /** How the Run has ended for a Player, or undefined if it hasn't. */
+  outcome(player = 0): Outcome | undefined {
+    return this.state.runners[this.ids[player]!]!.outcome;
   }
 
   body(player = 0): Body {

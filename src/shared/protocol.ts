@@ -11,12 +11,19 @@ export const MAX_NAME_LENGTH = 16;
 export const CODE_LETTERS = 'ABCDEFGHJKMNPRSTVWXYZ';
 export const CODE_LENGTH = 4;
 
+/** How many Rounds a Match can have. */
+export const ROUND_COUNTS = [5, 10, 15, 20] as const;
+export type RoundCount = (typeof ROUND_COUNTS)[number];
+export const DEFAULT_ROUNDS: RoundCount = 20;
+
 export type PlayerId = string;
 
 /** Sent by the browser. Every type needs a parser in `src/server/parseClientMessage.ts`. */
 export type ClientMessage =
   | { type: 'create'; name: string }
   | { type: 'join'; code: string; name: string }
+  /** Only from the Host, in the Lobby. */
+  | { type: 'choose-rounds'; rounds: RoundCount }
   | { type: 'start' }
   /**
    * From this step of the Run on, the Player holds exactly these buttons, until a later input says
@@ -65,5 +72,25 @@ export interface PlayerView {
 
 /** What everyone may know about the current phase of a Session, tagged by `name`. */
 export type PhaseView =
-  | { name: 'lobby' }
-  | { name: 'run' };
+  | { name: 'lobby'; rounds: RoundCount }
+  /** `round` counts from 1 to `rounds`. */
+  | { name: 'run'; round: number; rounds: number }
+  | { name: 'scores'; round: number; rounds: number; scores: RoundScore[] }
+  /** The end of a Match. Everyone with rank 1 has won. */
+  | { name: 'final'; standings: Standing[] };
+
+/** Where a Player stands in the Match. Lists of these are sorted, best first. */
+export interface Standing {
+  /** As they were then, because they may have left since. */
+  player: PlayerView;
+  points: number;
+  /** Counts from 1. Players with equally many points share the better rank. */
+  rank: number;
+}
+
+/** A Standing after a Round, with what that Round added to it. */
+export interface RoundScore extends Standing {
+  gained: number;
+  /** Counts from 1. Missing if the Player didn't finish the Run. */
+  place?: number;
+}

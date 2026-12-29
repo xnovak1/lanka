@@ -1,27 +1,45 @@
 import type { SessionView } from '../../shared/protocol.ts';
 import { element } from '../element.ts';
 import type { LankaGame } from '../game/createGame.ts';
+import { createHud } from './hud.ts';
+import { scoreBoard } from './scoreBoard.ts';
 import type { ScreenFactory } from './Screen.ts';
 
-/** Everything drawn by Phaser. Phaser is big, so it is only loaded when a Match starts. */
+/**
+ * A Match: the Map drawn by Phaser, with the HUD and the scores as HTML above it. Phaser is big, so it
+ * is only loaded when a Match starts.
+ */
 export const gameScreen: ScreenFactory = (context) => {
-  const root = element('section', { className: 'game' });
+  const { playerId } = context;
+  const canvas = element('div', { className: 'canvas' });
+  const hud = createHud(playerId);
+  const results = element('div', { className: 'results' });
+  const root = element('section', { className: 'game' }, canvas, hud.root, results);
   let session: SessionView = context.session;
   let game: LankaGame | undefined;
   let destroyed = false;
 
   void import('../game/createGame.ts').then(({ createGame }) => {
-    if (!destroyed) game = createGame(root, { ...context, session });
+    if (!destroyed) game = createGame(canvas, { ...context, session });
   });
+
+  const update = (current: SessionView) => {
+    session = current;
+    game?.update(current);
+    hud.update(current);
+    const { phase } = current;
+    const showsResults = phase.name === 'scores' || phase.name === 'final';
+    results.replaceChildren(...(showsResults ? [scoreBoard(phase, playerId)] : []));
+  };
+  update(session);
 
   return {
     root,
-    update(current) {
-      session = current;
-      game?.update(current);
-    },
+    update,
     message(message) {
-      if (message.type === 'run') game?.receive(message);
+      if (message.type !== 'run') return;
+      game?.receive(message);
+      hud.receive(message);
     },
     destroy() {
       destroyed = true;

@@ -11,6 +11,8 @@ import { linkedCode, sessionLink } from './sessionLink.ts';
 const screenFor: Record<PhaseView['name'], ScreenFactory> = {
   lobby: lobbyScreen,
   run: gameScreen,
+  scores: gameScreen,
+  final: gameScreen,
 };
 
 const app = document.querySelector<HTMLElement>('#app')!;

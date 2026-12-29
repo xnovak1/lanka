@@ -1,4 +1,4 @@
-/** Every movement value, to be tuned in playtests. Distances are in cells, and times in seconds. */
+/** Every value to be tuned in playtests. Distances are in cells, and times in seconds. */
 
 export const STEPS_PER_SECOND = 60;
 export const STEP_SECONDS = 1 / STEPS_PER_SECOND;
@@ -31,3 +31,12 @@ export const WALL_REACH = 0.1;
 /** Speeds up and away from the wall. */
 export const WALL_JUMP_SPEED = 18;
 export const WALL_JUMP_PUSH = 10;
+
+/** How long each part of a Match lasts. */
+export const RUN_SECONDS = 60;
+export const SCORES_SECONDS = 5;
+export const FINAL_SECONDS = 10;
+
+export const FINISH_POINTS = 100;
+/** For the first, second and third to finish a Run. */
+export const PLACE_BONUSES: readonly number[] = [50, 30, 15];

@@ -37,6 +37,8 @@ src/
 │   ├── startServer.ts      # HTTP, health check, WebSocket, shutdown
 │   ├── Connection.ts       # one browser: validation, limits, entering a Session
 │   ├── Session.ts          # the Players under one code, and the current phase
+│   ├── Match.ts            # the points, and which phase follows which
+│   ├── scoring.ts          # what a Run is worth
 │   └── phases/             # one file per phase of a Session
 └── client/
     ├── main.ts             # picks the screen for the current phase
@@ -51,7 +53,7 @@ tests/
 ```
 
 - **New message:** add it to `protocol.ts`; a message from the browser also needs a parser in `parseClientMessage.ts`.
-- **New phase:** add its view to `PhaseView`, a file in `server/phases/`, and its screen to `screenFor` in `client/main.ts`.
+- **New phase:** add its view to `PhaseView`, a file in `server/phases/`, its place in `Match.ts`, and its screen to `screenFor` in `client/main.ts`.
 - **Simulation:** the browser repeats every step the server takes, so a step may depend only on its arguments. Avoid functions like `Math.sin`, whose results can differ between browsers.
 - **Testing a Run:** `TestRun` starts one on a Map drawn in the test and plays it in steps.
 - Node runs the TypeScript directly, so imports need their `.ts` extension, and syntax that generates code, such as `enum`, is not available.
