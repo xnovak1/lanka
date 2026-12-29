@@ -1,9 +1,13 @@
 import type { Buttons } from './buttons.ts';
-import { moveBox, type Box } from './collision.ts';
+import { isFree, moveBox, type Box } from './collision.ts';
 import {
   AIR_ACCELERATION,
   BODY_HEIGHT,
   BODY_WIDTH,
+  CRAWL_SPEED,
+  CROUCHED_GRAVITY,
+  CROUCHED_HEIGHT,
+  CROUCHED_MAX_FALL_SPEED,
   GRAVITY,
   GROUND_ACCELERATION,
   JUMP_SPEED,
@@ -11,7 +15,14 @@ import {
   RELEASED_JUMP_SPEED,
   RUN_SPEED,
   STEP_SECONDS,
+  WALL_JUMP_PUSH,
+  WALL_JUMP_SPEED,
+  WALL_REACH,
+  WALL_SLIDE_SPEED,
 } from './tuning.ts';
+
+/** A direction along the x axis: left, neither or right. */
+export type Side = -1 | 0 | 1;
 
 /** A Player's character in motion. Everything the next step depends on is in here. */
 export interface Body {
@@ -22,39 +33,74 @@ export interface Body {
   readonly vx: number;
   readonly vy: number;
   readonly grounded: boolean;
+  /** Low on the ground, or tucked in to fall faster. */
+  readonly crouched: boolean;
+  /** Where the wall is that the Player is sliding down, or 0. */
+  readonly slidingOn: Side;
   /** Whether jump was held in the last step, because only a new press jumps. */
   readonly jumpHeld: boolean;
 }
 
 export function bodyAt(x: number, y: number): Body {
-  return { x, y, vx: 0, vy: 0, grounded: false, jumpHeld: false };
+  return { x, y, vx: 0, vy: 0, grounded: false, crouched: false, slidingOn: 0, jumpHeld: false };
 }
 
 /** The space a body takes up. */
-export function bodyBox({ x, y }: Body): Box {
-  return { x: x - BODY_WIDTH / 2, y: y - BODY_HEIGHT, width: BODY_WIDTH, height: BODY_HEIGHT };
+export function bodyBox({ x, y, crouched }: Body): Box {
+  const height = crouched ? CROUCHED_HEIGHT : BODY_HEIGHT;
+  return { x: x - BODY_WIDTH / 2, y: y - height, width: BODY_WIDTH, height };
 }
 
 /** Moves a body by one step. */
 export function stepBody(body: Body, buttons: Buttons, solids: readonly Box[]): Body {
-  const direction = Number(buttons.right) - Number(buttons.left);
+  const crouched = buttons.crouch || (body.crouched && !hasRoomToStand(body, solids));
+  const box = bodyBox({ ...body, crouched });
+  const direction = (Number(buttons.right) - Number(buttons.left)) as Side;
+  const speed = crouched && body.grounded ? CRAWL_SPEED : RUN_SPEED;
   const acceleration = body.grounded ? GROUND_ACCELERATION : AIR_ACCELERATION;
-  const vx = approach(body.vx, direction * RUN_SPEED, acceleration * STEP_SECONDS);
+  const wall = body.grounded ? 0 : wallBeside(box, direction, solids);
 
+  let vx = approach(body.vx, direction * speed, acceleration * STEP_SECONDS);
   let vy = body.vy;
-  if (buttons.jump && !body.jumpHeld && body.grounded) vy = -JUMP_SPEED;
+  if (buttons.jump && !body.jumpHeld) {
+    if (body.grounded) {
+      vy = -JUMP_SPEED;
+    } else if (wall !== 0) {
+      vx = -wall * WALL_JUMP_PUSH;
+      vy = -WALL_JUMP_SPEED;
+    }
+  }
   if (!buttons.jump) vy = Math.max(vy, -RELEASED_JUMP_SPEED);
-  vy = Math.min(vy + GRAVITY * STEP_SECONDS, MAX_FALL_SPEED);
+  vy = crouched
+    ? Math.min(vy + CROUCHED_GRAVITY * STEP_SECONDS, CROUCHED_MAX_FALL_SPEED)
+    : Math.min(vy + GRAVITY * STEP_SECONDS, MAX_FALL_SPEED);
+  const slides = wall !== 0 && wall === direction && vy > 0 && !crouched;
+  if (slides) vy = Math.min(vy, WALL_SLIDE_SPEED);
 
-  const move = moveBox(bodyBox(body), vx * STEP_SECONDS, vy * STEP_SECONDS, solids);
+  const move = moveBox(box, vx * STEP_SECONDS, vy * STEP_SECONDS, solids);
+  const grounded = move.hitY && vy > 0;
   return {
     x: body.x + move.dx,
     y: body.y + move.dy,
     vx: move.hitX ? 0 : vx,
     vy: move.hitY ? 0 : vy,
-    grounded: move.hitY && vy > 0,
+    grounded,
+    crouched,
+    slidingOn: slides && !grounded ? wall : 0,
     jumpHeld: buttons.jump,
   };
+}
+
+/** Looks only above the crouched body, because solids it is already inside don't hold it. */
+function hasRoomToStand({ x, y }: Body, solids: readonly Box[]): boolean {
+  const height = BODY_HEIGHT - CROUCHED_HEIGHT;
+  return isFree({ x: x - BODY_WIDTH / 2, y: y - BODY_HEIGHT, width: BODY_WIDTH, height }, solids);
+}
+
+/** The side with a wall within reach. Between two walls, the one the Player presses against counts. */
+function wallBeside(box: Box, direction: Side, solids: readonly Box[]): Side {
+  const sides: readonly Side[] = direction === 1 ? [1, -1] : [-1, 1];
+  return sides.find((side) => moveBox(box, side * WALL_REACH, 0, solids).hitX) ?? 0;
 }
 
 function approach(value: number, target: number, change: number): number {

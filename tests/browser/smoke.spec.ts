@@ -27,9 +27,17 @@ test('two Players meet in a Session and move in a Match', async ({ server, openP
   await host.getByRole('button', { name: 'Start the Match' }).click();
   for (const page of [host, friend]) await expect(page.locator('canvas')).toBeVisible();
 
-  // The Host walks, which both of them see, while the friend stays at the start.
   const where = async (page: Page, player: number) => (await findColor(page, PLAYER_COLORS[player]!))?.x ?? 0;
   for (const page of [host, friend]) await expect.poll(() => where(page, 0)).toBeGreaterThan(0);
+
+  // The Host crouches, which the friend sees as a lower body.
+  const heightOfHost = async () => (await findColor(friend, PLAYER_COLORS[0]!))?.y ?? 0;
+  const standing = await heightOfHost();
+  await host.keyboard.down('ArrowDown');
+  await expect.poll(heightOfHost).toBeGreaterThan(standing + 0.005);
+  await host.keyboard.up('ArrowDown');
+
+  // The Host walks, which both of them see, while the friend stays at the start.
   const [hostStart, friendStart] = [await where(host, 0), await where(host, 1)];
   await host.keyboard.down('ArrowRight');
   for (const page of [host, friend]) {

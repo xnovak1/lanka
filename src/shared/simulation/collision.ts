@@ -36,6 +36,14 @@ export function moveBox(box: Box, dx: number, dy: number, solids: readonly Box[]
   return { dx: allowedX, dy: allowedY, hitX: allowedX !== dx, hitY: allowedY !== dy };
 }
 
+/** Whether nothing solid is in this space. */
+export function isFree(box: Box, solids: readonly Box[]): boolean {
+  return !solids.some(
+    (solid) =>
+      overlaps(box.x, box.width, solid.x, solid.width) && overlaps(box.y, box.height, solid.y, solid.height),
+  );
+}
+
 function overlaps(start: number, size: number, otherStart: number, otherSize: number): boolean {
   return start + size > otherStart + TOUCHING && otherStart + otherSize > start + TOUCHING;
 }
