@@ -191,7 +191,7 @@ test('pushing someone into a Trap earns points only for the owner of the Trap', 
   while (run.body(2).x < 4.5) await run.play(2, [], [], ['right']);
   while (run.body(2).x < 9) await run.play(2, [], [], ['right', 'jump']);
   await run.play(120);
-  expect(run.outcome(2)).toMatchObject({ type: 'died', trapOwnerId: run.ids[1] });
+  expect(run.outcome(2)).toMatchObject({ type: 'died', trapOwnerIds: [run.ids[1]] });
   expect(await scores()).toEqual([
     [0, 0],
     [1, 20],
@@ -210,7 +210,7 @@ test('launching someone into the pit earns nothing', async () => {
   while (run.body(1).vx >= 0) await run.play(2, [], ['right', 'jump']);
   await run.play(120);
   expect(run.outcome(1)).toMatchObject({ type: 'died' });
-  expect(run.outcome(1)).not.toHaveProperty('trapOwnerId');
+  expect(run.outcome(1)).not.toHaveProperty('trapOwnerIds');
   expect(await scores()).toEqual([
     [0, 0],
     [0, 0],

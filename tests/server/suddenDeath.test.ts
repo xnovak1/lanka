@@ -209,7 +209,7 @@ test('Sudden Death has the Items of the Match, and a Trap Kill in it gives no po
   await run.next();
   expect(run.phase).toMatchObject({ suddenDeath: true, items: [{ type: 'spikes', ownerId: run.ids[0] }] });
   await run.play(120, [], ['right']);
-  expect(run.outcome(1)).toMatchObject({ type: 'died', trapOwnerId: run.ids[0] });
+  expect(run.outcome(1)).toMatchObject({ type: 'died', trapOwnerIds: [run.ids[0]] });
   await run.wait(60 * 60);
   expect(await final()).toEqual({
     suddenDeath: true,

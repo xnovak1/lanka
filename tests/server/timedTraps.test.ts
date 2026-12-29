@@ -50,7 +50,7 @@ test('a saw leaves its end of the track and comes back to kill who stands there'
   await waitUntil(SAW_SECONDS * 0.6);
   expect(run.outcome()).toBeUndefined();
   await waitUntil(SAW_SECONDS);
-  expect(run.outcome()).toMatchObject({ type: 'died', trapOwnerId: run.ids[0] });
+  expect(run.outcome()).toMatchObject({ type: 'died', trapOwnerIds: [run.ids[0]] });
   expect(run.outcome()!.step).toBeGreaterThan(SAW_SECONDS * 0.6 * STEPS_PER_SECOND);
 });
 
@@ -78,7 +78,7 @@ test('a turned saw moves up and down, and lets Players pass while it is up', asy
   // It has come down by the time the second Player gets there.
   await waitUntil(SAW_SECONDS * 2.2);
   await run.play(SAW_SECONDS * STEPS_PER_SECOND, [], ['right']);
-  expect(run.outcome(1)).toMatchObject({ type: 'died', trapOwnerId: run.ids[0] });
+  expect(run.outcome(1)).toMatchObject({ type: 'died', trapOwnerIds: [run.ids[0]] });
   expect(await scores()).toMatchObject([{ kills: 1, gained: 170 }, { gained: 0 }]);
 });
 
@@ -95,7 +95,7 @@ test('a fireplace kills only while it burns', async () => {
   await waitUntil(cycle + lit - 0.05);
   expect(run.outcome(1)).toBeUndefined();
   await waitUntil(cycle + lit + 0.05);
-  expect(run.outcome(1)).toMatchObject({ type: 'died', trapOwnerId: run.ids[0] });
+  expect(run.outcome(1)).toMatchObject({ type: 'died', trapOwnerIds: [run.ids[0]] });
 
   // The third Player waits in front of the flames until they go out.
   await walkTo(5, 2);
@@ -127,8 +127,8 @@ test('timed Traps start again with every Run', async () => {
   }
   const [sawOwner, fireOwner] = run.ids;
   expect(deaths[0]).toMatchObject([
-    { type: 'died', trapOwnerId: fireOwner },
-    { type: 'died', trapOwnerId: sawOwner },
+    { type: 'died', trapOwnerIds: [fireOwner] },
+    { type: 'died', trapOwnerIds: [sawOwner] },
   ]);
   expect(deaths[1]).toEqual(deaths[0]);
 });

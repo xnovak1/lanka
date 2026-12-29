@@ -1,4 +1,5 @@
 import { definitionOf } from '../items/catalogue.ts';
+import { COMBOS, findCombos, type Combo } from '../items/combos/catalogue.ts';
 import type { Moment, PlacedItem } from '../items/Item.ts';
 import { onMap } from '../items/placing.ts';
 import type { PlayerId } from '../protocol.ts';
@@ -14,6 +15,7 @@ export interface World {
   readonly map: GameMap;
   /** In the order they were placed. */
   readonly items: readonly PlacedItem[];
+  readonly combos: readonly Combo<PlacedItem>[];
   /** The solid parts of the Map. Items add theirs at every step. */
   readonly solids: readonly Box[];
 }
@@ -38,14 +40,22 @@ export interface Outcome {
   readonly type: 'finished' | 'died';
   /** The step in which it happened. */
   readonly step: number;
-  /** The Item Owner of the Trap that killed the Player. Missing if it was the pit. */
-  readonly trapOwnerId?: PlayerId;
+  /**
+   * The Item Owners of what killed the Player: one for a Trap, and one or two for a Combo. Missing if it
+   * was the pit.
+   */
+  readonly trapOwnerIds?: readonly PlayerId[];
+}
+
+interface Danger {
+  readonly box: Box;
+  readonly ownerIds: readonly PlayerId[];
 }
 
 const RUN_STEPS = RUN_SECONDS * STEPS_PER_SECOND;
 
 export function createWorld(map: GameMap, items: readonly PlacedItem[]): World {
-  return { map, items, solids: [...map.terrain, ...edges(map)] };
+  return { map, items, combos: findCombos(items), solids: [...map.terrain, ...edges(map)] };
 }
 
 /** Spreads the Players across the start, or puts all of them in the middle of it, equally far from the finish. */
@@ -70,7 +80,7 @@ export function stepRun(world: World, state: RunState, held: Readonly<Record<Pla
   const momentOf = (item: PlacedItem): Moment => ({ step, state: state.items[item.id] });
   const moving = followSolids(world, state.items, state.step, step);
   const solids = moving.map(({ to }) => to);
-  const dangers = dangersOf(world.items, momentOf);
+  const dangers = dangersIn(world, step, momentOf);
 
   const runners: Record<PlayerId, Runner> = {};
   for (const [id, runner] of Object.entries(state.runners)) {
@@ -127,6 +137,23 @@ function dangersOf(
   });
 }
 
+/** Everything that kills at one moment, and who gets the Trap Kill. */
+function dangersIn({ map, items, combos }: World, step: number, momentOf: (item: PlacedItem) => Moment): Danger[] {
+  return [
+    ...dangersOf(items, momentOf).map(({ item, box }) => {
+      const combo = combos.find(({ parts }) => parts.includes(item));
+      return { box, ownerIds: combo ? ownersOf(combo) : [item.ownerId] };
+    }),
+    ...combos.flatMap((combo) =>
+      (COMBOS[combo.type].danger?.(combo.parts, map, step) ?? []).map((box) => ({ box, ownerIds: ownersOf(combo) })),
+    ),
+  ];
+}
+
+function ownersOf({ parts }: Combo<PlacedItem>): PlayerId[] {
+  return [...new Set(parts.map(({ ownerId }) => ownerId))];
+}
+
 function moveRunner(
   { items }: World,
   { body, outcome }: Runner,
@@ -148,15 +175,15 @@ function outcomeOf(
   { map }: World,
   { outcome }: Runner,
   body: Body,
-  dangers: readonly { item: PlacedItem; box: Box }[],
+  dangers: readonly Danger[],
   step: number,
 ): Pick<Runner, 'outcome'> {
   if (outcome) return { outcome };
   if (body.y > map.height) return { outcome: { type: 'died', step } };
   const box = bodyBox(body);
   // Whoever touches several Traps at once dies to the one placed first.
-  const trap = dangers.find((danger) => boxesOverlap(box, danger.box))?.item;
-  if (trap) return { outcome: { type: 'died', step, trapOwnerId: trap.ownerId } };
+  const danger = dangers.find((danger) => boxesOverlap(box, danger.box));
+  if (danger) return { outcome: { type: 'died', step, trapOwnerIds: danger.ownerIds } };
   if (boxesOverlap(box, map.finish)) return { outcome: { type: 'finished', step } };
   return {};
 }

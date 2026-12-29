@@ -1,14 +1,17 @@
 import Phaser from 'phaser';
 import { definitionOf, type ItemType } from '../../shared/items/catalogue.ts';
+import { COMBOS, findCombos, type Combo } from '../../shared/items/combos/catalogue.ts';
 import type { PlacedItem, Rotation } from '../../shared/items/Item.ts';
 import { canPlace, footprint, onMap, type Placement } from '../../shared/items/placing.ts';
 import type { Box } from '../../shared/simulation/collision.ts';
 import type { GameMap } from '../../shared/simulation/GameMap.ts';
 import { CELL_SIZE } from './cells.ts';
+import { ComboFigure } from './items/ComboFigure.ts';
 import { ItemFigure } from './items/ItemFigure.ts';
 
 const ALLOWED = 0x1f9d4c;
 const NOT_ALLOWED = 0xd0202f;
+const COMBO = 0xf77f00;
 /** Above everything else on the Map. */
 const DEPTH = 10;
 
@@ -66,11 +69,12 @@ export class ItemPlacer {
     this.#items = items;
     const placement = this.#placement();
     const isAllowed = placement !== undefined && canPlace(this.#options.map, items, placement);
-    const wanted = placement ? JSON.stringify([placement, isAllowed]) : '';
+    const combos = placement && isAllowed ? combosWith(placement, items) : [];
+    const wanted = placement ? JSON.stringify([placement, isAllowed, combos]) : '';
     if (wanted === this.#drawnFor) return;
     this.#drawnFor = wanted;
     this.#preview?.destroy();
-    this.#preview = placement && this.#draw(placement, isAllowed);
+    this.#preview = placement && this.#draw(placement, isAllowed, combos);
   }
 
   #place(): void {
@@ -94,7 +98,7 @@ export class ItemPlacer {
     };
   }
 
-  #draw(placement: Placement, isAllowed: boolean): Phaser.GameObjects.Container {
+  #draw(placement: Placement, isAllowed: boolean, combos: readonly Combo[]): Phaser.GameObjects.Container {
     const color = isAllowed ? ALLOWED : NOT_ALLOWED;
     const g = this.#scene.add.graphics();
     for (const box of definitionOf(placement).reach ?? []) outline(g, onMap(placement, box), color, 0.15, 2);
@@ -104,7 +108,31 @@ export class ItemPlacer {
     const figure = new ItemFigure(this.#scene, placement).container.setAlpha(isAllowed ? 0.85 : 0.5);
     const preview = this.#scene.add.container(0, 0, [g, figure]).setDepth(DEPTH);
     if (!isAllowed) preview.add(this.#cross(cells));
+    for (const combo of combos) preview.add(this.#combo(combo, placement));
     return preview;
+  }
+
+  /** What an Item would become part of, together with an Item that is already on the Map. */
+  #combo(combo: Combo, placement: Placement): Phaser.GameObjects.GameObject[] {
+    const g = this.#scene.add.graphics();
+    for (const part of combo.parts) if (part !== placement) outline(g, footprint(part), COMBO, 0.25, 4);
+    const { x, y, width, height } = footprint(placement);
+    const isAtTop = y < 2;
+    const label = this.#scene.add
+      .text((x + width / 2) * CELL_SIZE, (isAtTop ? y + height : y) * CELL_SIZE, `${COMBOS[combo.type].name}!`, {
+        fontFamily: '"Trebuchet MS", sans-serif',
+        fontSize: 22,
+        fontStyle: 'bold',
+        color: '#c43e00',
+        stroke: '#fffdf6',
+        strokeThickness: 6,
+        resolution: 2,
+      })
+      .setOrigin(0.5, isAtTop ? -0.2 : 1.2);
+    // Keeps it on the Map.
+    const margin = label.width / 2 + 4;
+    label.setX(Phaser.Math.Clamp(label.x, margin, this.#options.map.width * CELL_SIZE - margin));
+    return [new ComboFigure(this.#scene, combo, this.#options.map).container, g, label];
   }
 
   /** So that nobody has to tell red from green. */
@@ -118,6 +146,11 @@ export class ItemPlacer {
     }
     return g;
   }
+}
+
+/** The Combos that an Item would form if it were placed here. */
+function combosWith(placement: Placement, items: readonly PlacedItem[]): Combo[] {
+  return findCombos<Placement>([...items, placement]).filter(({ parts }) => parts.includes(placement));
 }
 
 function outline(g: Phaser.GameObjects.Graphics, box: Box, color: number, alpha: number, thickness: number): void {
