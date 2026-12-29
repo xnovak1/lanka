@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { blastAreas } from '../../shared/items/bombs.ts';
 import type { ItemType } from '../../shared/items/catalogue.ts';
 import type { PlacedItem } from '../../shared/items/Item.ts';
 import type { PlayerId, SessionView } from '../../shared/protocol.ts';
@@ -11,6 +12,7 @@ import type { SessionContext } from '../screens/Screen.ts';
 import { Character } from './Character.ts';
 import { drawBuildingGuides } from './drawBuildingGuides.ts';
 import { drawDeath } from './drawDeath.ts';
+import { drawExplosion } from './drawExplosion.ts';
 import { drawMap } from './drawMap.ts';
 import { ItemPlacer } from './ItemPlacer.ts';
 import { ItemFigures } from './items/ItemFigures.ts';
@@ -85,6 +87,10 @@ export class RunScene extends Phaser.Scene {
   show(session: SessionView): void {
     const { name } = session.phase;
     const isNewPhase = name !== this.#session.phase.name;
+    // The Run begins without the Bombs, and without what they removed.
+    if (name === 'run' && isNewPhase && this.#placer) {
+      for (const area of blastAreas(this.#placedItems)) drawExplosion(this, area);
+    }
     this.#session = session;
     // While building, nobody is on the Map.
     if (isNewPhase && (name === 'building' || name === 'run')) this.#prepareRun();
