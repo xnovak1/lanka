@@ -8,8 +8,12 @@ import {
   CROUCHED_GRAVITY,
   CROUCHED_HEIGHT,
   CROUCHED_MAX_FALL_SPEED,
+  FAN_LIFT,
+  FAN_RISE_SPEED,
+  FAN_SPEED,
   GRAVITY,
   GROUND_ACCELERATION,
+  ICE_ACCELERATION,
   JUMP_SPEED,
   MAX_FALL_SPEED,
   RELEASED_JUMP_SPEED,
@@ -39,10 +43,19 @@ export interface Body {
   readonly slidingOn: Side;
   /** Whether jump was held in the last step, because only a new press jumps. */
   readonly jumpHeld: boolean;
+  /** Rising from a spring, which letting go of jump doesn't slow down. */
+  readonly launched: boolean;
+
+  // Items set these for the one step they are about to change. They are gone after it.
+  /** How many more fans blow right than left, and down than up. */
+  readonly wind?: { readonly x: number; readonly y: number };
+  /** Standing on something without grip. */
+  readonly slippery?: boolean;
 }
 
 export function bodyAt(x: number, y: number): Body {
-  return { x, y, vx: 0, vy: 0, grounded: false, crouched: false, slidingOn: 0, jumpHeld: false };
+  const still = { vx: 0, vy: 0, grounded: false, crouched: false, slidingOn: 0, jumpHeld: false } as const;
+  return { x, y, ...still, launched: false };
 }
 
 /** The space a body takes up. */
@@ -57,10 +70,14 @@ export function stepBody(body: Body, buttons: Buttons, solids: readonly Box[]): 
   const box = bodyBox({ ...body, crouched });
   const direction = (Number(buttons.right) - Number(buttons.left)) as Side;
   const speed = crouched && body.grounded ? CRAWL_SPEED : RUN_SPEED;
-  const acceleration = body.grounded ? GROUND_ACCELERATION : AIR_ACCELERATION;
+  const groundAcceleration = body.slippery ? ICE_ACCELERATION : GROUND_ACCELERATION;
+  const acceleration = body.grounded ? groundAcceleration : AIR_ACCELERATION;
+  // Several fans blow no harder than one, so that a Player can always run against them.
+  const windX = Math.sign(body.wind?.x ?? 0);
+  const windY = Math.sign(body.wind?.y ?? 0);
   const wall = body.grounded ? 0 : wallBeside(box, direction, solids);
 
-  let vx = approach(body.vx, direction * speed, acceleration * STEP_SECONDS);
+  let vx = approach(body.vx, direction * speed + windX * FAN_SPEED, acceleration * STEP_SECONDS);
   let vy = body.vy;
   if (buttons.jump && !body.jumpHeld) {
     if (body.grounded) {
@@ -70,7 +87,10 @@ export function stepBody(body: Body, buttons: Buttons, solids: readonly Box[]): 
       vy = -WALL_JUMP_SPEED;
     }
   }
-  if (!buttons.jump) vy = Math.max(vy, -RELEASED_JUMP_SPEED);
+  if (!buttons.jump && !body.launched) vy = Math.max(vy, -RELEASED_JUMP_SPEED);
+  // It lifts nobody faster than its own speed, but doesn't slow down whoever rises faster.
+  if (windY < 0 && vy > -FAN_RISE_SPEED) vy = Math.max(vy - FAN_LIFT * STEP_SECONDS, -FAN_RISE_SPEED);
+  if (windY > 0) vy += FAN_LIFT * STEP_SECONDS;
   vy = crouched
     ? Math.min(vy + CROUCHED_GRAVITY * STEP_SECONDS, CROUCHED_MAX_FALL_SPEED)
     : Math.min(vy + GRAVITY * STEP_SECONDS, MAX_FALL_SPEED);
@@ -88,6 +108,7 @@ export function stepBody(body: Body, buttons: Buttons, solids: readonly Box[]): 
     crouched,
     slidingOn: slides && !grounded ? wall : 0,
     jumpHeld: buttons.jump,
+    launched: body.launched && !move.hitY && vy < -RELEASED_JUMP_SPEED,
   };
 }
 
