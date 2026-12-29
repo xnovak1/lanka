@@ -51,6 +51,8 @@ export class RunPhase implements Phase {
 
   playerLeft(player: Player): void {
     this.#inputs.delete(player.id);
+    // Having finished still counts, for the places of the others and for the next Offers.
+    if (this.#state.runners[player.id]?.outcome?.type === 'finished') return;
     const { [player.id]: _left, ...runners } = this.#state.runners;
     this.#state = { ...this.#state, runners };
   }

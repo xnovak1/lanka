@@ -32,6 +32,20 @@ export const WALL_REACH = 0.1;
 export const WALL_JUMP_SPEED = 18;
 export const WALL_JUMP_PUSH = 10;
 
+/** How many cells away a fan still blows. */
+export const FAN_REACH = 5;
+/** How fast a fan carries a Player sideways who stands still. Slower than running, so nobody is shut out. */
+export const FAN_SPEED = 7;
+/** A fan facing up speeds a Player up by this, against gravity, until they rise at `FAN_RISE_SPEED`. */
+export const FAN_LIFT = 100;
+export const FAN_RISE_SPEED = 7;
+
+/** Launches Players about 6.5 cells high. */
+export const SPRING_SPEED = 28;
+
+/** In place of `GROUND_ACCELERATION`. */
+export const ICE_ACCELERATION = 14;
+
 /** How many cells around the start and the finish belong to their Safe Zones. */
 export const SAFE_ZONE_MARGIN = 2;
 

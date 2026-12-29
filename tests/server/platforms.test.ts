@@ -181,3 +181,56 @@ test('a crumbling Platform is whole again in the next Run', async () => {
     expect(run.outcome()).toMatchObject({ type: 'died' });
   }
 });
+
+test('a moving Platform carries a Player into the stream of a fan, which blows them off', async () => {
+  run = await TestRun.start({
+    map: PIT,
+    players: 2,
+    build: [
+      { item: 'movingPlatform', x: 4, y: LEDGE },
+      { item: 'fan', x: 13, y: LEDGE - 1, rotation: 3 },
+    ],
+  });
+  while (run.body().x < 4.8) await run.play(2, ['right']);
+  await run.play(2, []);
+  const ride = await watch(140);
+  // The stream begins at x = 8, and the Platform goes on to 10.
+  expect(Math.max(...ride.map(({ x }) => x))).toBeGreaterThan(7);
+  expect(Math.max(...ride.map(({ x }) => x))).toBeLessThan(8.5);
+  expect(run.outcome()).toMatchObject({ type: 'died' });
+});
+
+test('a moving Platform carries a Player onto a spring, which launches them', async () => {
+  run = await TestRun.start({
+    map: PIT,
+    players: 2,
+    build: [
+      { item: 'movingPlatform', x: 4, y: LEDGE },
+      { item: 'spring', x: 8, y: LEDGE - 1 },
+    ],
+  });
+  while (run.body().x < 4.8) await run.play(2, ['right']);
+  await run.play(2, []);
+  const ride = await watch(100);
+  const launch = ride.findIndex(({ vy }) => vy < 0);
+  expect(ride[launch]!.x).toBeGreaterThan(7);
+  expect(Math.min(...ride.map(({ y }) => y))).toBeLessThan(LEDGE - 3);
+});
+
+test('a Player pushed by a moving Platform still slides on ice', async () => {
+  run = await TestRun.start({
+    map: TRENCH,
+    players: 2,
+    build: [
+      { item: 'ice', x: 8, y: FLOOR - 1 },
+      { item: 'movingPlatform', x: 4, y: FLOOR - 2 },
+    ],
+  });
+  // Off the Platform and onto the ice, which is one cell above the floor.
+  while (run.body().x < 8.2 || !run.body().grounded) {
+    await run.play(2, ['right']);
+    if (run.state.step > 200) throw new Error('Never got onto the ice');
+  }
+  await run.play(10, []);
+  expect(run.body().vx).toBeGreaterThan(3);
+});
