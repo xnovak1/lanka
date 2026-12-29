@@ -60,6 +60,11 @@ export class RunPhase implements Phase {
     this.#state = { ...this.#state, runners: { ...runners, [player.id]: dead } };
   }
 
+  /** Another browser took over without the Player leaving, so what the one before still held no longer counts. */
+  playerReturned(player: Player): void {
+    if (this.#inputs.has(player.id)) this.#inputs.set(player.id, new PlayerInputs());
+  }
+
   stop(): void {
     this.#stopTimer();
   }

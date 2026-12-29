@@ -371,6 +371,31 @@ test('final standings: places are kept until the Lobby, which only has those who
   expect((await comeBack(cai!)).players.map(({ name }) => name)).toEqual(['Ana', 'Ben', 'Cai']);
 });
 
+test('whoever is away when a Match ends has no place, points or part in the next one', async () => {
+  const names = Array.from({ length: 10 }, (_, index) => `Player ${index + 1}`);
+  const friends = await gather(...names);
+  const [host, away] = friends;
+  await playMatch(friends, 'left', 'right', ...Array<'left'>(8).fill('left'));
+  await drop(away!, host!);
+  server.clock.advance(5 * SECOND);
+  await seen(host!, 'final');
+  server.clock.advance(10 * SECOND);
+  expect((await seen(host!, 'lobby')).players).toHaveLength(9);
+
+  // The place is free, but only until someone takes it.
+  const tenth = await enter('New');
+  const returning = await server.connect();
+  returning.send({ type: 'rejoin', code, token: away!.token });
+  expect((await returning.next('error')).code).toBe('session-full');
+
+  const present = [host!, ...friends.slice(2), tenth];
+  await start(present);
+  await startRun(present);
+  expect(Object.keys(await runners(host!)).sort()).toEqual(present.map(({ id }) => id).sort());
+  server.clock.advance(90 * SECOND);
+  expect(new Set(Object.values(pointsOf((await seen(host!, 'scores')).phase)))).toEqual(new Set([0]));
+});
+
 // The secret token
 
 test('nobody else ever sees a token, and a name alone does not give a place back', async () => {
@@ -416,6 +441,24 @@ test('a second connection with the same token takes over, without the Player lea
   const { state } = await ana!.player.next('run', ({ state }) => state.step > 60);
   expect(state.runners[ben!.id]!.body.x).toBeGreaterThan(runner!.body.x + 1);
   expect(state.runners[ana!.id]!.outcome).toBeUndefined();
+});
+
+test('a Player whose connection is taken over lets go of what they held', async () => {
+  const friends = await gather('Ana', 'Ben');
+  const [ana, ben] = friends;
+  await start(friends);
+  await startRun(friends);
+  await hold(ben!, 'right');
+  server.clock.advance(SECOND / 2);
+  await comeBack(ben!);
+  server.clock.advance(SECOND / 2);
+  const at = async (step: number) =>
+    (await ana!.player.next('run', ({ state }) => state.step >= step)).state.runners[ben!.id]!;
+  const slowedDown = await at(56);
+  server.clock.advance(SECOND);
+  const later = await at(110);
+  expect(later.outcome).toBeUndefined();
+  expect(later.body.x).toBeCloseTo(slowedDown.body.x, 2);
 });
 
 test('whoever has a place already cannot rejoin over the same connection', async () => {
@@ -472,6 +515,32 @@ test.each<['lobby' | 'building' | 'run']>([['lobby'], ['building'], ['run']])(
     server.clock.advance(FEW_MINUTES);
     const returning = await server.connect();
     returning.send({ type: 'rejoin', code, token: ana!.token });
+    expect((await returning.next('error')).code).toBe('session-not-found');
+  },
+);
+
+test.each<['scores' | 'run' | 'final']>([['scores'], ['run'], ['final']])(
+  'when everyone leaves after the last Run, in "%s", the Match still ends, and the Session a few minutes later',
+  async (phase) => {
+    const friends = await gather('Ana', 'Ben');
+    const [ana, ben] = friends;
+    // A tie leads to Sudden Death, which is the "run" here.
+    await playMatch(friends, 'left', phase === 'final' ? 'right' : 'left');
+    if (phase !== 'scores') {
+      server.clock.advance(5 * SECOND);
+      for (const friend of friends) await seen(friend, phase);
+    }
+    await drop(ana!, ben!);
+    await dropLast(ben!);
+    server.clock.advance(60 * SECOND);
+    const session = await comeBack(ben!);
+    expect(session.phase.name).toBe('lobby');
+    expect(session).toMatchObject({ hostId: ben!.id, players: [{ name: 'Ben' }] });
+
+    await dropLast(ben!);
+    server.clock.advance(FEW_MINUTES);
+    const returning = await server.connect();
+    returning.send({ type: 'rejoin', code, token: ben!.token });
     expect((await returning.next('error')).code).toBe('session-not-found');
   },
 );
