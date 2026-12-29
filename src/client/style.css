@@ -245,6 +245,25 @@ button:disabled {
   text-align: center;
 }
 
+.mute {
+  position: fixed;
+  top: 0.6rem;
+  right: 0.6rem;
+  width: 2.6rem;
+  min-height: 2.6rem;
+  height: 2.6rem;
+  padding: 0.3rem;
+}
+
+.mute svg {
+  display: block;
+  width: 100%;
+}
+
+.mute[aria-pressed='true'] {
+  background: #d5d9e6;
+}
+
 .game {
   position: relative;
   width: 100vw;

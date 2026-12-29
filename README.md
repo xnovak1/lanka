@@ -47,6 +47,7 @@ src/
     ├── savedPlace.ts       # remembers the secret token that leads back to a Session
     ├── screens/            # HTML screens, and the one that holds the game
     ├── netcode/            # predicts the own Player, and replays the others smoothly
+    ├── sound/              # every sound, made in code, and the mute button's memory
     └── game/               # Phaser scenes and drawing, with one file per Item in items/
 tests/
 ├── server/                 # through the WebSocket protocol
@@ -60,6 +61,7 @@ tests/
 - **New phase:** add its view to `PhaseView`, a file in `server/phases/`, its place in `Match.ts`, and its screen to `screenFor` in `client/main.ts`.
 - **New Item:** describe it in `shared/items/definitions/` and list it in `catalogue.ts`, then draw it in `client/game/items/` and list it in `drawings.ts`. The Building Phase, placing and scoring need no change.
 - **New Combo:** describe it in `shared/items/combos/` and list it in the `catalogue.ts` there, then draw it in `client/game/items/` and list it in `comboDrawings.ts`. Finding its parts, the preview and sharing the points need no change.
+- **New sound:** describe its wave in `client/sound/sounds.ts`, and play it in `RunScene`. `RunEvents` tells what has just happened in a Run.
 - **Simulation:** the browser repeats every step the server takes, so a step may depend only on its arguments. Avoid functions like `Math.sin`, whose results can differ between browsers.
 - **Testing a Run:** `TestRun` starts one on a Map drawn in the test, with the Items the test asks for, and plays it in steps.
 - Node runs the TypeScript directly, so imports need their `.ts` extension, and syntax that generates code, such as `enum`, is not available.

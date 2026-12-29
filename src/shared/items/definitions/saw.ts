@@ -6,9 +6,12 @@ export const SAW_TRACK = 4;
 /** Half the side of the deadly square, which lies inside the round blade. */
 const BLADE = 0.35;
 
+/** How long the blade takes from one end of the track to the other. */
+export const SAW_TURN_STEPS = (SAW_SECONDS * STEPS_PER_SECOND) / 2;
+
 /** Where the middle of the blade is along the track, in cells. It slows down at both ends. */
 export function sawAt(step: number): number {
-  const turns = step / (SAW_SECONDS * STEPS_PER_SECOND);
+  const turns = step / (2 * SAW_TURN_STEPS);
   const there = 1 - Math.abs(1 - 2 * (turns % 1));
   return 0.5 + (SAW_TRACK - 1) * there * there * (3 - 2 * there);
 }

@@ -14,6 +14,15 @@ async function clickCell(page: Page, x: number, y: number): Promise<void> {
 
 test('two Players meet in a Session and play a Round of a Match', async ({ server, openPage }) => {
   const host = await openPage();
+  // Silence is remembered on the next visit.
+  const mute = host.getByRole('button', { name: 'Mute' });
+  await expect(mute).toHaveAttribute('aria-pressed', 'false');
+  await mute.click();
+  await host.reload();
+  await expect(mute).toHaveAttribute('aria-pressed', 'true');
+  await mute.click();
+  await expect(mute).toHaveAttribute('aria-pressed', 'false');
+
   await host.getByRole('button', { name: 'Create a Session' }).click();
   await expect(host.getByRole('alert')).toHaveText('Type your name first.');
   await host.getByLabel('Your name').fill('<b>Ana</b>');

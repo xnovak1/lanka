@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { SAW_TRACK, sawAt } from '../../../shared/items/definitions/saw.ts';
-import { CELL_SIZE, INK } from '../cells.ts';
+import { CELL_SIZE, DANGER, INK } from '../cells.ts';
 import type { Drawing } from './Drawing.ts';
 
 const MIDDLE = CELL_SIZE / 2;
@@ -29,8 +29,8 @@ export const drawSaw: Drawing = (scene, figure) => {
   });
   blade.fillStyle(0xf4f7ff).fillPoints(outline, true);
   blade.lineStyle(2.5, INK).strokePoints(outline, true);
-  blade.fillStyle(0xd8324a).fillCircle(0, 0, 5.5);
-  blade.fillStyle(INK).fillCircle(0, 0, 2);
+  blade.fillStyle(DANGER).fillCircle(0, 0, 7.5);
+  blade.fillStyle(INK).fillCircle(0, 0, 2.5);
   figure.add([rail, blade]);
 
   return ({ step }) => {

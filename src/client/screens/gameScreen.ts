@@ -3,6 +3,7 @@ import type { SessionView } from '../../shared/protocol.ts';
 import { element } from '../element.ts';
 import type { LankaGame } from '../game/createGame.ts';
 import { ERROR_MESSAGES } from '../messages.ts';
+import { onMuteChange } from '../sound/mutePreference.ts';
 import { createHud } from './hud.ts';
 import { createOfferPanel } from './offerPanel.ts';
 import { scoreBoard } from './scoreBoard.ts';
@@ -26,6 +27,7 @@ export const gameScreen: ScreenFactory = (context) => {
   let session: SessionView = context.session;
   let game: LankaGame | undefined;
   let destroyed = false;
+  let stopListening = () => {};
 
   void import('../game/createGame.ts').then(({ createGame }) => {
     if (destroyed) return;
@@ -36,6 +38,7 @@ export const gameScreen: ScreenFactory = (context) => {
       addPicture: building.addPicture,
     });
     game.hold(held);
+    stopListening = onMuteChange(game.mute);
   });
 
   const update = (current: SessionView) => {
@@ -61,6 +64,7 @@ export const gameScreen: ScreenFactory = (context) => {
     },
     destroy() {
       destroyed = true;
+      stopListening();
       hud.destroy();
       game?.destroy();
     },

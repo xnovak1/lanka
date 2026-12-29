@@ -12,6 +12,7 @@ import { forgetPlace, isSameCode, savedPlace, savePlace, type Place } from './sa
 import { gameScreen } from './screens/gameScreen.ts';
 import { homeScreen, type HomeScreen } from './screens/homeScreen.ts';
 import { lobbyScreen } from './screens/lobbyScreen.ts';
+import { muteButton } from './screens/muteButton.ts';
 import { reconnecting } from './screens/reconnecting.ts';
 import type { Screen, ScreenFactory } from './screens/Screen.ts';
 import { ServerConnection } from './ServerConnection.ts';
@@ -166,6 +167,7 @@ function stopReturning(): void {
 
 window.addEventListener('online', tryToReturn);
 
+document.body.append(muteButton());
 place = savedPlace();
 if (place && isSameCode(place.code, linkedCode())) {
   startReturning(RETURNING);

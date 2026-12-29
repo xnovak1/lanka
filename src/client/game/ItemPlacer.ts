@@ -105,8 +105,9 @@ export class ItemPlacer {
     const cells = footprint(placement);
     outline(g, cells, color, 0.35, 3);
 
-    const figure = new ItemFigure(this.#scene, placement).container.setAlpha(isAllowed ? 0.85 : 0.5);
-    const preview = this.#scene.add.container(0, 0, [g, figure]).setDepth(DEPTH);
+    const figure = new ItemFigure(this.#scene, placement).containers;
+    for (const container of figure) container.setAlpha(isAllowed ? 0.85 : 0.5);
+    const preview = this.#scene.add.container(0, 0, [g, ...figure]).setDepth(DEPTH);
     if (!isAllowed) preview.add(this.#cross(cells));
     for (const combo of combos) preview.add(this.#combo(combo, placement));
     return preview;
