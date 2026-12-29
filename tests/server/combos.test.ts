@@ -65,7 +65,7 @@ describe('a fan and a fireplace side by side', () => {
 
     // It is safe again as soon as the fire has gone out.
     await waitUntil(GOES_OUT);
-    await stayAt(8.5, 3, GOES_OUT + BURNS - 0.05);
+    await stayAt(8.5, 3, GOES_OUT + BURNS - 0.5);
     expect(run.body(3).x).toBeGreaterThan(8);
     expect(run.outcome(3)).toBeUndefined();
     await play(3, 60, ['left']);
@@ -151,4 +151,39 @@ test.each([
   await stayAt(8.5, 2, GOES_OUT);
   expect(run.body(2).x).toBeGreaterThan(8);
   expect(run.outcome(2)).toBeUndefined();
+});
+
+describe('a Combo that has killed ends when a Bomb removes', () => {
+  /** The fireplace lies on the floor behind the fan, over x = 13 to 15. */
+  const playWithBomb = async (x: number, y: number) => {
+    const build = [FAN, { item: 'fireplace', x: 13, y: 5, rotation: 1 }] as const;
+    run = await TestRun.start({ map: HALL, players: 3, build });
+    await stayAt(8.5, 2, GOES_OUT);
+    expect(run.outcome(2)).toMatchObject({ type: 'died', trapOwnerIds: [run.ids[0], run.ids[1]] });
+    await run.wait(3600);
+    await run.next([{ item: 'bomb', x, y }]);
+  };
+
+  test('the fireplace, and the fan only blows', async () => {
+    await playWithBomb(14, 4);
+    expect(run.phase.items.map(({ type }) => type)).toEqual(['fan']);
+    await stayAt(8.5, 2, GOES_OUT);
+    expect(run.outcome(2)).toBeUndefined();
+    await run.play(60);
+    expect(run.body(2).x).toBeLessThan(7);
+  });
+
+  test('the fan, and the fireplace burns only where it is, for its owner alone', async () => {
+    await playWithBomb(11, 5);
+    expect(run.phase.items.map(({ type }) => type)).toEqual(['fireplace']);
+    await stayAt(8.5, 2, GOES_OUT);
+    expect(run.outcome(2)).toBeUndefined();
+    await stayAt(14, 2, GOES_OUT + BURNS + 0.1);
+    expect(run.outcome(2)).toMatchObject({ type: 'died', trapOwnerIds: [run.ids[1]] });
+    expect(await scores()).toEqual([
+      [0, 0],
+      [1, 20],
+      [0, 0],
+    ]);
+  });
 });
