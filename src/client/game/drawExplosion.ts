@@ -14,7 +14,7 @@ export function drawExplosion(scene: Phaser.Scene, area: Box): void {
   const [x, y] = [area.x * CELL_SIZE + width / 2, area.y * CELL_SIZE + height / 2];
   const radius = Math.min(width, height) / 2;
 
-  const cleared = scene.add.rectangle(x, y, width, height, 0xff8a1f, 0.35).setStrokeStyle(3, 0xff8a1f);
+  const cleared = scene.add.rectangle(x, y, width, height, 0xf77f00, 0.35).setStrokeStyle(3, 0xf77f00);
   fade(scene, cleared.setDepth(DEPTH), { alpha: 0, duration: AREA_MS, ease: 'Quad.easeIn' });
 
   for (let index = 0; index < SPARKS; index++) {

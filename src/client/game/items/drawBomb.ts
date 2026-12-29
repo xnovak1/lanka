@@ -11,7 +11,7 @@ export const drawBomb: Drawing = (scene, figure) => {
   g.fillStyle(0x4b5480).fillCircle(x, y, 9.5);
   g.fillStyle(INK).fillCircle(x + 1.5, y + 1.5, 8.5);
   g.fillStyle(0xffffff).fillCircle(x - 4, y - 4, 2.5);
-  g.fillStyle(0xff8a1f).fillCircle(x + 13, y - 13, 4.5);
+  g.fillStyle(0xf77f00).fillCircle(x + 13, y - 13, 4.5);
   g.fillStyle(0xffe45c).fillCircle(x + 13, y - 13, 2.5);
   figure.add(g);
 };
