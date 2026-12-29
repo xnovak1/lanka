@@ -1,9 +1,9 @@
 import type { ItemType } from '../../../shared/items/catalogue.ts';
 import { drawBlock } from './drawBlock.ts';
 import { drawBomb } from './drawBomb.ts';
-import { drawFireplace } from './drawFireplace.ts';
 import type { Drawing } from './Drawing.ts';
 import { drawFan } from './drawFan.ts';
+import { drawFireplace } from './drawFireplace.ts';
 import { drawIce } from './drawIce.ts';
 import { drawPlank } from './drawPlank.ts';
 import { drawSaw } from './drawSaw.ts';
