@@ -8,13 +8,13 @@ import { TestRun } from '../support/TestRun.ts';
 const FINISH_OR_PIT = drawnMap(['..........', '...SSS...F', '..########']);
 
 /**
- * With four Players, the first two fall onto the finish together, and the others can walk there. With
- * two, only the first falls onto it.
+ * With four Players, the first two fall onto the finish together, and the others can walk there. From
+ * the middle, where Sudden Death starts, everyone has to walk.
  */
 const DROP = drawnMap(['....', 'SSSS', '..##', 'FF..', '####']);
 
 /** Three Players fall onto the finish in the same step, unless the last one goes right to miss it. */
-const WIDE_FINISH = drawnMap(['......', 'SSSSSS', '......', '......', '......', 'FFFFF.', '######']);
+const WIDE_FINISH = drawnMap(['......', 'SSSSSS', '......', '......', '......', '......', '......', 'FFFFF.', '######']);
 
 let run: TestRun;
 afterEach(() => run.server.stop());
@@ -51,7 +51,7 @@ test('Players tied for first run once more while the others watch, and the first
   expect(Object.keys(run.state.runners)).toEqual([run.ids[0], run.ids[1]]);
 
   // It is decided once the first has finished, although the second is still running.
-  await run.play(240, [], [], ['left'], ['left']);
+  await run.play(240, ['left'], [], ['left'], ['left']);
   expect(Object.keys(run.state.runners)).toEqual([run.ids[0], run.ids[1]]);
   expect(run.outcome(0)).toMatchObject({ type: 'finished' });
   expect(run.outcome(1)).toBeUndefined();
@@ -67,6 +67,21 @@ test('Players tied for first run once more while the others watch, and the first
 
   run.server.clock.advance(10_000);
   expect(await nextPhase()).toEqual({ name: 'lobby', rounds: 5 });
+});
+
+test('tied Players start Sudden Death from the same place, so that equal moves share the win', async () => {
+  await playMatch(FINISH_OR_PIT, ['left'], ['left']);
+  await run.next();
+  expect(run.body(1)).toEqual(run.body(0));
+  await run.play(240, ['right'], ['right']);
+  expect(run.outcome(0)).toMatchObject({ type: 'finished' });
+  expect(await final()).toEqual({
+    suddenDeath: true,
+    standings: [
+      ['Player 1', 0, 1],
+      ['Player 2', 0, 1],
+    ],
+  });
 });
 
 test('a Player who finishes after another tied Player has died wins', async () => {

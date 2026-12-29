@@ -38,6 +38,7 @@ export class Match {
     this.#enterRun({
       playerIds,
       view: { name: 'run', round: this.#round, rounds: this.#rounds, suddenDeath: true },
+      startTogether: true,
       isOver: isSuddenDeathOver,
       ended: (state) =>
         this.#showFinal({
