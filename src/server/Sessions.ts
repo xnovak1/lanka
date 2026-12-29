@@ -1,0 +1,39 @@
+import { CODE_LENGTH, CODE_LETTERS } from '../shared/protocol.ts';
+import type { GameOptions } from './GameOptions.ts';
+import type { Player } from './Player.ts';
+import { Session } from './Session.ts';
+
+/** Every Session on this server, by code. They exist only in memory. */
+export class Sessions {
+  readonly #options: GameOptions;
+  readonly #byCode = new Map<string, Session>();
+
+  constructor(options: GameOptions) {
+    this.#options = options;
+  }
+
+  create(): Session {
+    let code: string;
+    do code = this.#randomCode();
+    while (this.#byCode.has(code));
+    const session = new Session(code, this.#options);
+    this.#byCode.set(code, session);
+    return session;
+  }
+
+  find(code: string): Session | undefined {
+    return this.#byCode.get(code.trim().toUpperCase());
+  }
+
+  leave(session: Session, player: Player): void {
+    session.leave(player);
+    if (session.players.length === 0) this.#byCode.delete(session.code);
+  }
+
+  #randomCode(): string {
+    return Array.from(
+      { length: CODE_LENGTH },
+      () => CODE_LETTERS[Math.floor(this.#options.random() * CODE_LETTERS.length)],
+    ).join('');
+  }
+}
