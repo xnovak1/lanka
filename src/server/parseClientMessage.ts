@@ -13,6 +13,8 @@ const parsers: Parsers = {
   create: ({ name }) => (typeof name === 'string' ? { type: 'create', name } : undefined),
   join: ({ code, name }) =>
     typeof code === 'string' && typeof name === 'string' ? { type: 'join', code, name } : undefined,
+  rejoin: ({ code, token }) =>
+    typeof code === 'string' && typeof token === 'string' ? { type: 'rejoin', code, token } : undefined,
   'choose-rounds': (fields) => {
     const rounds = ROUND_COUNTS.find((count) => count === fields.rounds);
     return rounds && { type: 'choose-rounds', rounds };

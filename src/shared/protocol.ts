@@ -24,6 +24,11 @@ export type PlayerId = string;
 export type ClientMessage =
   | { type: 'create'; name: string }
   | { type: 'join'; code: string; name: string }
+  /**
+   * Returns to the place that belongs to this token. If the Player is still connected elsewhere, for example
+   * in another tab, this connection takes over and the other one gets `replaced`.
+   */
+  | { type: 'rejoin'; code: string; token: string }
   /** Only from the Host, in the Lobby. */
   | { type: 'choose-rounds'; rounds: RoundCount }
   | { type: 'start' }
@@ -37,9 +42,12 @@ export type ClientMessage =
 
 /** Sent by the server. */
 export type ServerMessage =
-  /** Answers a successful `create` or `join`. */
-  | { type: 'joined'; playerId: PlayerId; session: SessionView }
-  /** The Session changed: a Player joined or left, or the phase changed. */
+  /**
+   * Answers a successful `create`, `join` or `rejoin`. The token is a secret between the server and this
+   * browser: whoever has it can take over the Player.
+   */
+  | { type: 'joined'; playerId: PlayerId; token: string; session: SessionView }
+  /** The Session changed: a Player joined, left or returned, or the phase changed. */
   | { type: 'session'; session: SessionView }
   /** What this Player can choose from in the Building Phase. Nobody else gets to see it. */
   | { type: 'offer'; items: readonly ItemType[] }
@@ -50,6 +58,10 @@ export type ServerMessage =
    */
   | { type: 'run'; state: RunState; newestInput: number }
   | { type: 'error'; code: ErrorCode }
+  /** Another connection has taken over this Player. The server closes this one. */
+  | { type: 'replaced' }
+  /** Sent every few seconds, so that a browser can tell a quiet connection from a broken one. */
+  | { type: 'alive' }
   /** The server is about to stop, which ends every Session. */
   | { type: 'closing' };
 
@@ -60,6 +72,8 @@ export type ErrorCode =
   | 'name-taken'
   | 'session-not-found'
   | 'session-full'
+  /** The Session exists, but nobody in it has this token. */
+  | 'token-unknown'
   | 'not-host'
   /** The Item stays with the Player, who can try again. */
   | 'cells-not-free';
@@ -76,6 +90,8 @@ export interface PlayerView {
   name: string;
   /** CSS hex colour, unique within the Session. */
   color: string;
+  /** Disconnected, with their place kept until the Match ends. */
+  away?: true;
 }
 
 /** What everyone may know about the current phase of a Session, tagged by `name`. */

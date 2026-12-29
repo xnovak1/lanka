@@ -107,8 +107,23 @@ test('two Players meet in a Session and play a Round of a Match', async ({ serve
     await expect.poll(() => where(page, 0)).toBeCloseTo(hostStart, 2);
   }
 
+  // A network drop: the friend's page says so, and returns by itself.
+  await friend.context().setOffline(true);
+  await expect(friend.getByRole('alert')).toContainText('Reconnecting');
+  await friend.context().setOffline(false);
+  await expect(friend.getByRole('alert')).toBeHidden();
+  await expect(friend.getByText('Round 2 of 5')).toBeVisible();
+
+  // Opening the link again leads back to the same Player, and the old page gives way.
+  const reopened = await host.context().newPage();
+  await reopened.goto(link);
+  await expect(reopened.locator('canvas')).toBeVisible();
+  await expect(host.getByRole('alert')).toContainText('another tab');
+  await reopened.reload();
+  await expect(reopened.locator('canvas')).toBeVisible();
+
   await server.stop();
-  for (const page of [host, friend]) {
+  for (const page of [reopened, friend]) {
     await expect(page.getByRole('alert')).toContainText('The server is restarting');
   }
 });

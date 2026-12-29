@@ -147,14 +147,24 @@ test('there is no Sudden Death for a Player on their own', async () => {
   expect(await final()).toEqual({ standings: [['Player 1', 0, 1]] });
 });
 
-test('the last tied Player left in the Session wins at once', async () => {
+test('a tied Player who leaves is dead, and the last one still has to finish to win', async () => {
   await playMatch(FINISH_OR_PIT, ['left'], ['left']);
   await run.next();
   const [ana, ben] = run.players;
   ben!.disconnect();
-  await ana!.session(({ players }) => players.length === 1);
-  run.server.clock.advance(100);
-  expect(await final()).toEqual({ suddenDeath: true, standings: [['Player 1', 0, 1]] });
+  await ana!.session(({ players }) => players[1]!.away === true);
+  ana!.send({ type: 'input', step: 3, held: ['right'] });
+  await ana!.settled();
+  run.server.clock.advance(1000 / 30);
+  expect(ana!.hasUnread('session')).toBe(false);
+  run.server.clock.advance(4000);
+  expect(await final()).toEqual({
+    suddenDeath: true,
+    standings: [
+      ['Player 1', 0, 1],
+      ['Player 2', 0, 2],
+    ],
+  });
 });
 
 test('a Player who joins after the last Run only watches, and is never among the winners', async () => {

@@ -136,12 +136,14 @@ test('when the Host leaves the Lobby, the longest-present Player can start', asy
   expect(after.hostId).toBe(playerId);
 });
 
-test('a Session ends when everyone has left', async () => {
+test('a Session ends a few minutes after everyone has left', async () => {
   const [ana, ben] = [await server.connect(), await server.connect()];
   const { session } = await ana.create('Ana');
   ana.disconnect();
   await ana.closed;
+  await ben.settled();
 
+  server.clock.advance(5 * 60_000);
   ben.send({ type: 'join', code: session.code, name: 'Ben' });
   expect((await ben.next('error')).code).toBe('session-not-found');
 });

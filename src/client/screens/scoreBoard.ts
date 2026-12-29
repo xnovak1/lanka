@@ -37,7 +37,13 @@ function row(
     'tr',
     { className: player.id === playerId ? 'own' : '' },
     element('td', {}, String(rank)),
-    element('td', { className: 'player' }, swatch, element('span', { className: 'name' }, player.name)),
+    element(
+      'td',
+      { className: 'player' },
+      swatch,
+      element('span', { className: 'name' }, player.name),
+      ...(player.away ? [element('span', { className: 'tag' }, 'Away')] : []),
+    ),
     ...details.map((text) => element('td', {}, text)),
     element('td', {}, String(points)),
   );

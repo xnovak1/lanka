@@ -50,23 +50,29 @@ export class BuildingPhase implements Phase {
   }
 
   begun(): void {
-    for (const player of this.#session.players) {
-      const items = this.#offers.get(player.id);
-      if (items) player.send({ type: 'offer', items });
-    }
+    for (const player of this.#session.players) this.#sendOffer(player);
   }
 
   handle(player: Player, message: PhaseMessage): void {
     if (message.type === 'place') this.#place(player, message);
   }
 
-  playerLeft(player: Player): void {
-    this.#offers.delete(player.id);
+  playerLeft(): void {
+    this.#endIfComplete();
+  }
+
+  playerReturned(player: Player): void {
+    if (!this.#placed.has(player.id)) this.#sendOffer(player);
     this.#endIfComplete();
   }
 
   stop(): void {
     this.#cancel();
+  }
+
+  #sendOffer(player: Player): void {
+    const items = this.#offers.get(player.id);
+    if (items) player.send({ type: 'offer', items });
   }
 
   #place(player: Player, { item: type, x, y, rotation }: Extract<ClientMessage, { type: 'place' }>): void {
@@ -87,8 +93,11 @@ export class BuildingPhase implements Phase {
     this.#endIfComplete();
   }
 
+  /** Waits only for those who are connected. With nobody there, the time runs on for whoever returns. */
   #endIfComplete(): void {
-    if ([...this.#offers.keys()].every((id) => this.#placed.has(id))) this.#end();
+    const present = this.#session.players.filter((player) => player.isConnected);
+    const isWaitedFor = ({ id }: Player) => this.#offers.has(id) && !this.#placed.has(id);
+    if (present.length > 0 && !present.some(isWaitedFor)) this.#end();
   }
 
   #end(): void {

@@ -3,13 +3,13 @@ import type { ClientMessage, ErrorCode, ServerMessage } from '../shared/protocol
 import type { Clock } from './Clock.ts';
 import { parseClientMessage } from './parseClientMessage.ts';
 import { cleanName, nameProblem } from './playerName.ts';
-import type { Player } from './Player.ts';
+import type { Player, PlayerLink } from './Player.ts';
 import type { Session } from './Session.ts';
 import { RateLimiter } from './RateLimiter.ts';
 import type { Sessions } from './Sessions.ts';
 
 /** One browser's WebSocket: checks what arrives, and links it to a Player once they enter a Session. */
-export class Connection {
+export class Connection implements PlayerLink {
   readonly #socket: WebSocket;
   readonly #sessions: Sessions;
   readonly #rate: RateLimiter;
@@ -27,8 +27,15 @@ export class Connection {
 
   /** Says goodbye because the server is stopping. */
   close(): void {
-    this.#send({ type: 'closing' });
+    this.send({ type: 'closing' });
     this.#socket.close(1001);
+  }
+
+  /** The Player goes on over another connection, so this one ends without them leaving. */
+  replaced(): void {
+    this.#seat = undefined;
+    this.send({ type: 'replaced' });
+    this.#socket.close(1000);
   }
 
   #receive(text: string): void {
@@ -42,7 +49,7 @@ export class Connection {
   }
 
   #handle(message: ClientMessage): void {
-    if (message.type === 'create' || message.type === 'join') {
+    if (message.type === 'create' || message.type === 'join' || message.type === 'rejoin') {
       if (this.#seat) this.#fail('invalid-message');
       else this.#enterSession(message);
     } else if (this.#seat) {
@@ -52,29 +59,37 @@ export class Connection {
     }
   }
 
-  #enterSession(message: Extract<ClientMessage, { type: 'create' | 'join' }>): void {
+  #enterSession(message: Extract<ClientMessage, { type: 'create' | 'join' | 'rejoin' }>): void {
+    if (message.type === 'rejoin') {
+      const session = this.#sessions.find(message.code);
+      if (session) this.#takeSeat(session, session.rejoin(message.token, this));
+      else this.#fail('session-not-found');
+      return;
+    }
     const name = cleanName(message.name);
     const problem = nameProblem(name);
     if (problem) return this.#fail(problem);
 
     const session = message.type === 'create' ? this.#sessions.create() : this.#sessions.find(message.code);
     if (!session) return this.#fail('session-not-found');
+    this.#takeSeat(session, session.join(name, this));
+  }
 
-    const player = session.join(name, this.#send);
+  #takeSeat(session: Session, player: Player | ErrorCode): void {
     if (typeof player === 'string') return this.#fail(player);
     this.#seat = { session, player };
   }
 
   #leave(): void {
-    if (this.#seat) this.#sessions.leave(this.#seat.session, this.#seat.player);
+    if (this.#seat) this.#seat.session.leave(this.#seat.player);
     this.#seat = undefined;
   }
 
   #fail(code: ErrorCode): void {
-    this.#send({ type: 'error', code });
+    this.send({ type: 'error', code });
   }
 
-  #send = (message: ServerMessage): void => {
+  send(message: ServerMessage): void {
     if (this.#socket.readyState === this.#socket.OPEN) this.#socket.send(JSON.stringify(message));
-  };
+  }
 }

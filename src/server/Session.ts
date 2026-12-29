@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import {
   MAX_PLAYERS,
   type ErrorCode,
@@ -8,23 +9,34 @@ import {
 import type { GameOptions } from './GameOptions.ts';
 import { LobbyPhase } from './phases/LobbyPhase.ts';
 import type { Phase, PhaseMessage } from './phases/Phase.ts';
-import { Player } from './Player.ts';
+import { Player, type PlayerLink } from './Player.ts';
 import { PLAYER_COLORS } from './playerColors.ts';
 import { isSameName } from './playerName.ts';
+
+/** How long a Session waits for someone to come back once nobody is connected. */
+const EMPTY_MINUTES = 3;
 
 /** The Players gathered under one code, and the phase they are in. */
 export class Session {
   readonly code: string;
   readonly options: GameOptions;
-  /** In the order they joined. */
+  /** Everyone who has a place, in the order they joined. During a Match, some may be disconnected. */
   readonly players: Player[] = [];
+  /** Who left last, without a place any more. They can return if there still is one. */
+  #departed: Player[] = [];
   #hostId: PlayerId = '';
   #nextPlayerNumber = 1;
+  #arrivals = 0;
   #phase: Phase = new LobbyPhase(this);
+  readonly #ended: () => void;
+  #hasEnded = false;
+  #cancelEnd: (() => void) | undefined;
 
-  constructor(code: string, options: GameOptions) {
+  /** `ended` is called when nobody has been connected for a few minutes. */
+  constructor(code: string, options: GameOptions, ended: () => void) {
     this.code = code;
     this.options = options;
+    this.#ended = ended;
   }
 
   get hostId(): PlayerId {
@@ -32,34 +44,71 @@ export class Session {
   }
 
   /** Adds a Player and tells everyone, or returns why that isn't possible. */
-  join(name: string, send: (message: ServerMessage) => void): Player | ErrorCode {
-    if (this.players.length >= MAX_PLAYERS) return 'session-full';
-    if (this.players.some((player) => isSameName(player.name, name))) return 'name-taken';
-
-    const color = PLAYER_COLORS.find((c) => this.players.every((player) => player.color !== c))!;
-    const player = new Player({ id: `p${this.#nextPlayerNumber++}`, name, color }, send);
-    this.players.push(player);
-    if (this.players.length === 1) this.#hostId = player.id;
-
-    player.send({ type: 'joined', playerId: player.id, session: this.view() });
-    this.broadcastSession(player);
+  join(name: string, link: PlayerLink): Player | ErrorCode {
+    // Not from the injected randomness, because nobody may be able to guess it.
+    const token = randomBytes(16).toString('hex');
+    const player = this.#addPlayer({ id: `p${this.#nextPlayerNumber}`, name, token });
+    if (typeof player === 'string') return player;
+    this.#nextPlayerNumber++;
+    this.#arrive(player, link);
     return player;
   }
 
-  leave(player: Player): void {
-    this.players.splice(this.players.indexOf(player), 1);
-    const longestPresent = this.players[0];
-    if (!longestPresent) {
-      this.#phase.stop?.();
-      return;
+  /** Gives the Player with this token back to a new connection, or returns why that isn't possible. */
+  rejoin(token: string, link: PlayerLink): Player | ErrorCode {
+    const player = this.players.find((one) => one.token === token);
+    if (player?.isConnected) {
+      player.connect(link);
+      this.#welcome(player);
+    } else if (player) {
+      this.#arrive(player, link);
+    } else {
+      const departed = this.#departed.find((one) => one.token === token);
+      if (!departed) return 'token-unknown';
+      const returned = this.#addPlayer(departed);
+      if (typeof returned === 'string') return returned;
+      this.#departed = this.#departed.filter((one) => one !== departed);
+      this.#arrive(returned, link);
+      return returned;
     }
-    this.#phase.playerLeft?.(player);
-    if (player.id === this.#hostId) this.#hostId = longestPresent.id;
+    this.#phase.playerReturned?.(player);
+    return player;
+  }
+
+  /** The Player's connection has ended. During a Match they keep their place. */
+  leave(player: Player): void {
+    if (this.#hasEnded) return;
+    player.disconnect();
+    if (this.#phase.view().name === 'lobby') this.releasePlaces();
+    const present = this.players.filter((one) => one.isConnected);
+    if (present.length === 0) {
+      this.#cancelEnd = this.options.clock.setTimeout(() => {
+        this.end();
+        this.#ended();
+      }, EMPTY_MINUTES * 60_000);
+    } else if (player.id === this.#hostId) {
+      this.#hostId = present.reduce((a, b) => (a.presentSince < b.presentSince ? a : b)).id;
+    }
     this.broadcastSession();
+    this.#phase.playerLeft?.(player);
+  }
+
+  /** Frees the places of those who are disconnected. */
+  releasePlaces(): void {
+    const away = this.players.filter((player) => !player.isConnected);
+    for (const player of away) this.players.splice(this.players.indexOf(player), 1);
+    this.#departed = [...this.#departed, ...away].slice(-MAX_PLAYERS);
+  }
+
+  /** Stops everything that is still going on. */
+  end(): void {
+    this.#hasEnded = true;
+    this.#cancelEnd?.();
+    this.#phase.stop?.();
   }
 
   handle(player: Player, message: PhaseMessage): void {
-    this.#phase.handle(player, message);
+    if (!this.#hasEnded) this.#phase.handle(player, message);
   }
 
   enter(phase: Phase): void {
@@ -87,5 +136,33 @@ export class Session {
       players: this.players.map((player) => player.view()),
       phase: this.#phase.view(),
     };
+  }
+
+  /** Finds a place for someone new, or for someone who left and gets their colour back if it is free. */
+  #addPlayer(wanted: { id: PlayerId; name: string; token: string; color?: string }): Player | ErrorCode {
+    if (this.players.length >= MAX_PLAYERS) return 'session-full';
+    if (this.players.some((player) => isSameName(player.name, wanted.name))) return 'name-taken';
+
+    const free = PLAYER_COLORS.filter((color) => this.players.every((player) => player.color !== color));
+    const color = free.find((one) => one === wanted.color) ?? free[0]!;
+    const player = new Player({ ...wanted, color });
+    this.players.push(player);
+    return player;
+  }
+
+  /** Someone with a place is connected now, and wasn't before. */
+  #arrive(player: Player, link: PlayerLink): void {
+    this.#cancelEnd?.();
+    this.#cancelEnd = undefined;
+    player.connect(link);
+    player.presentSince = ++this.#arrivals;
+    const host = this.players.find((one) => one.id === this.#hostId);
+    if (!host?.isConnected) this.#hostId = player.id;
+    this.#welcome(player);
+    this.broadcastSession(player);
+  }
+
+  #welcome(player: Player): void {
+    player.send({ type: 'joined', playerId: player.id, token: player.token, session: this.view() });
   }
 }

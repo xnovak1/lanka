@@ -1,7 +1,7 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { WebSocketServer, type WebSocket } from 'ws';
-import { WEBSOCKET_PATH } from '../shared/protocol.ts';
+import { WEBSOCKET_PATH, type ServerMessage } from '../shared/protocol.ts';
 import { FIRST_MAP } from '../shared/simulation/firstMap.ts';
 import { realClock } from './Clock.ts';
 import { Connection } from './Connection.ts';
@@ -9,7 +9,9 @@ import type { GameOptions } from './GameOptions.ts';
 import { Sessions } from './Sessions.ts';
 
 const MAX_MESSAGE_BYTES = 4096;
-const PING_INTERVAL_MS = 10_000;
+/** Browsers give up on a connection that is silent for longer, see `SILENCE_MS` in `ServerConnection.ts`. */
+const PING_INTERVAL_MS = 5_000;
+const ALIVE = JSON.stringify({ type: 'alive' } satisfies ServerMessage);
 const CLOSE_GRACE_MS = 2_000;
 
 export type PageHandler = (request: IncomingMessage, response: ServerResponse) => void;
@@ -70,6 +72,7 @@ export async function startServer(options: Partial<ServerOptions> = {}): Promise
       stopPinging();
       const httpClosed = new Promise((resolve) => http.close(resolve));
       for (const connection of connections) connection.close();
+      sessions.end();
       const grace = setTimeout(() => {
         for (const socket of sockets.clients) socket.terminate();
         http.closeAllConnections();
@@ -107,7 +110,11 @@ function dropDeadSockets(sockets: WebSocketServer): () => void {
   const timer = setInterval(() => {
     for (const socket of sockets.clients) {
       if (!alive.delete(socket)) socket.terminate();
-      else socket.ping();
+      else {
+        socket.ping();
+        // Browsers hide pings from the page.
+        socket.send(ALIVE);
+      }
     }
   }, PING_INTERVAL_MS);
   return () => clearInterval(timer);

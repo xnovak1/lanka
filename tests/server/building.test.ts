@@ -201,7 +201,7 @@ test('the phase does not wait for a Player who leaves, and keeps what they place
   ana!.player.send({ type: 'place', item: 'block', x: 5, y: 2, rotation: 0 });
   await building(ben!.player);
   ana!.player.disconnect();
-  await ben!.player.session(({ players }) => players.length === 2);
+  await ben!.player.session(({ players }) => players[0]!.away === true);
   ben!.player.send({ type: 'place', item: 'block', x: 6, y: 2, rotation: 0 });
   await building(cai!.player);
   cai!.player.disconnect();

@@ -173,12 +173,13 @@ test('the server tells each Player how far their inputs have arrived', async () 
   expect((await ben!.next('run')).newestInput).toBe(0);
 });
 
-test('a Player who leaves disappears from the Run, and the others play on', async () => {
+test('a Player who leaves dies in the Run, and the others play on', async () => {
   run = await TestRun.start({ map: HALL, players: 2 });
   const [ana, ben] = run.players;
   ben!.disconnect();
-  await ana!.session(({ players }) => players.length === 1);
+  await ana!.session(({ players }) => players[1]!.away === true);
   run.server.clock.advance(100);
   const { state } = await ana!.next('run');
-  expect(Object.keys(state.runners)).toEqual([run.ids[0]]);
+  expect(state.runners[run.ids[0]!]!.outcome).toBeUndefined();
+  expect(state.runners[run.ids[1]!]!.outcome).toMatchObject({ type: 'died' });
 });

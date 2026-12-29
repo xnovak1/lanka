@@ -18,6 +18,8 @@ test.each([
   '{"type":"create","name":{"length":3}}',
   '{"type":"join","name":"Ana"}',
   '{"type":"join","name":"Ana","code":1234}',
+  '{"type":"rejoin","code":"ABCD"}',
+  '{"type":"rejoin","code":"ABCD","token":["x"]}',
   '{"type":"start"}',
   '{"type":"choose-rounds"}',
   '{"type":"choose-rounds","rounds":7}',

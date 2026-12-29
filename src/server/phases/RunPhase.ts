@@ -1,6 +1,6 @@
 import type { PhaseView, PlayerId } from '../../shared/protocol.ts';
 import { holding, type Buttons } from '../../shared/simulation/buttons.ts';
-import { createWorld, isRunOver, startRun, stepRun, type RunState, type World } from '../../shared/simulation/run.ts';
+import { createWorld, isRunOver, startRun, stepRun, type Runner, type RunState, type World } from '../../shared/simulation/run.ts';
 import type { Player } from '../Player.ts';
 import { PlayerInputs } from '../PlayerInputs.ts';
 import type { Session } from '../Session.ts';
@@ -11,7 +11,7 @@ import type { Phase, PhaseMessage } from './Phase.ts';
 const STEPS_PER_BROADCAST = 2;
 
 export interface RunOptions {
-  /** Who runs. Everyone else in the Session watches. */
+  /** Who runs. Those who are disconnected count as dead. Everyone else in the Session watches. */
   playerIds: readonly PlayerId[];
   view: Extract<PhaseView, { name: 'run' }>;
   /** Whether everyone starts from the same place, instead of spread across the start. */
@@ -37,6 +37,7 @@ export class RunPhase implements Phase {
     this.#world = createWorld(session.options.map, options.view.items);
     this.#state = startRun(this.#world, options.playerIds, options.startTogether);
     for (const id of options.playerIds) this.#inputs.set(id, new PlayerInputs());
+    for (const player of session.players) if (!player.isConnected) this.playerLeft(player);
     this.#stopTimer = everyStep(session.options.clock, () => this.#step());
   }
 
@@ -51,10 +52,12 @@ export class RunPhase implements Phase {
 
   playerLeft(player: Player): void {
     this.#inputs.delete(player.id);
-    // Having finished still counts, for the places of the others and for the next Offers.
-    if (this.#state.runners[player.id]?.outcome?.type === 'finished') return;
-    const { [player.id]: _left, ...runners } = this.#state.runners;
-    this.#state = { ...this.#state, runners };
+    const { step, runners } = this.#state;
+    const runner = runners[player.id];
+    // Having finished or died to a Trap before still counts, for the points and for the next Offers.
+    if (!runner || runner.outcome) return;
+    const dead: Runner = { ...runner, outcome: { type: 'died', step } };
+    this.#state = { ...this.#state, runners: { ...runners, [player.id]: dead } };
   }
 
   stop(): void {

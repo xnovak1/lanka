@@ -7,6 +7,8 @@ type MessageOf<T extends ServerMessage['type']> = Extract<ServerMessage, { type:
 export class FakePlayer {
   /** Resolves with the close code once the connection has ended. */
   readonly closed: Promise<number>;
+  /** Everything the server has ever sent, as text. */
+  readonly received: string[] = [];
   readonly #socket: WebSocket;
   readonly #unread: ServerMessage[] = [];
   #wake: () => void = () => {};
@@ -14,6 +16,7 @@ export class FakePlayer {
   private constructor(socket: WebSocket) {
     this.#socket = socket;
     socket.on('message', (data) => {
+      this.received.push(data.toString());
       this.#unread.push(JSON.parse(data.toString()) as ServerMessage);
       this.#wake();
     });
@@ -83,6 +86,11 @@ export class FakePlayer {
 
   async join(code: string, name: string): Promise<MessageOf<'joined'>> {
     this.send({ type: 'join', code, name });
+    return this.next('joined');
+  }
+
+  async rejoin(code: string, token: string): Promise<MessageOf<'joined'>> {
+    this.send({ type: 'rejoin', code, token });
     return this.next('joined');
   }
 
