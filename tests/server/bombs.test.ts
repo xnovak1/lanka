@@ -1,6 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import type { PlacedItem } from '../../src/shared/items/Item.ts';
 import { drawnMap } from '../../src/shared/simulation/GameMap.ts';
+import type { Runner } from '../../src/shared/simulation/run.ts';
 import type { FakePlayer } from '../support/FakePlayer.ts';
 import { TestRun } from '../support/TestRun.ts';
 import { TestServer } from '../support/TestServer.ts';
@@ -146,6 +147,27 @@ test('after a Run nobody finished, and only then, every Offer contains a Bomb', 
   }
   await run(true);
   expect(await haveBomb()).toContain(false);
+});
+
+test('a Player who finishes and then leaves has still finished', async () => {
+  server = await TestServer.start({ map: HALL });
+  const [ana, ...others] = await startMatch(10);
+  await ana!.next('offer');
+  server.clock.advance(20_000);
+  await ana!.session(({ phase }) => phase.name === 'run');
+  ana!.send({ type: 'input', step: 1, held: ['right'] });
+  await ana!.settled();
+  server.clock.advance(30_000);
+  const isFinished = ({ outcome }: Runner) => outcome?.type === 'finished';
+  await ana!.next('run', ({ state }) => Object.values(state.runners).some(isFinished));
+  ana!.disconnect();
+  await others[0]!.session(({ players, phase }) => players.length === 9 && phase.name === 'run');
+
+  server.clock.advance(30_000);
+  for (const player of others) await player.session(({ phase }) => phase.name === 'scores');
+  server.clock.advance(5000);
+  const offers = await Promise.all(others.map(async (player) => (await player.next('offer')).items));
+  expect(offers.every((offer) => offer.includes('bomb'))).toBe(false);
 });
 
 /** Players in a Match that has just started, on `server`. */
