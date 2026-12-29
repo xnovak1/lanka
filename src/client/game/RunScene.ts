@@ -66,7 +66,7 @@ export class RunScene extends Phaser.Scene {
   create(): void {
     drawMap(this, FIRST_MAP);
     this.#guides = drawBuildingGuides(this, FIRST_MAP);
-    this.#items = new ItemFigures(this);
+    this.#items = new ItemFigures(this, FIRST_MAP);
     this.#placer = new ItemPlacer(this, {
       map: FIRST_MAP,
       place: ({ type: item, x, y, rotation }) => this.#context.send({ type: 'place', item, x, y, rotation }),
