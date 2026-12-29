@@ -5,7 +5,7 @@ import { FINISH_POINTS, PLACE_BONUSES, TRAP_KILL_POINTS } from '../shared/simula
 /** What a Run was worth to a Player. */
 export interface RunResult {
   gained: number;
-  /** How many other Players died to this Player's Traps. */
+  /** How many other Players died to this Player's Traps, or to Combos that this Player owns a part of. */
   kills: number;
   /** Counts from 1. Missing if the Player didn't finish. */
   place?: number;
@@ -16,14 +16,17 @@ export function scoreRun({ runners }: RunState): Map<PlayerId, RunResult> {
   const finishes = Object.values(runners).flatMap(({ outcome }) =>
     outcome?.type === 'finished' ? [outcome.step] : [],
   );
-  const killers = Object.entries(runners).flatMap(([id, { outcome }]) =>
-    outcome?.trapOwnerId === undefined || outcome.trapOwnerId === id ? [] : [outcome.trapOwnerId],
-  );
+  // Everyone's share of every Trap Kill. That of a Player who died to something of their own is lost.
+  const shares = Object.entries(runners).flatMap(([id, { outcome }]) => {
+    const owners = outcome?.trapOwnerIds ?? [];
+    return owners.filter((owner) => owner !== id).map((owner) => ({ owner, points: TRAP_KILL_POINTS / owners.length }));
+  });
   return new Map(
-    [...new Set([...Object.keys(runners), ...killers])].map((id) => {
+    [...new Set([...Object.keys(runners), ...shares.map(({ owner }) => owner)])].map((id) => {
       const outcome = runners[id]?.outcome;
-      const kills = killers.filter((killer) => killer === id).length;
-      const gained = kills * TRAP_KILL_POINTS;
+      const own = shares.filter(({ owner }) => owner === id);
+      const kills = own.length;
+      const gained = own.reduce((sum, { points }) => sum + points, 0);
       if (outcome?.type !== 'finished') return [id, { gained, kills }];
       const place = placeOf(outcome.step, finishes, (a, b) => a < b);
       return [id, { place, kills, gained: gained + FINISH_POINTS + (PLACE_BONUSES[place - 1] ?? 0) }];
