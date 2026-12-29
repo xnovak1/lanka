@@ -36,6 +36,16 @@ export function moveBox(box: Box, dx: number, dy: number, solids: readonly Box[]
   return { dx: allowedX, dy: allowedY, hitX: allowedX !== dx, hitY: allowedY !== dy };
 }
 
+/** Whether one box is completely inside another. */
+export function contains(outer: Box, inner: Box): boolean {
+  return (
+    inner.x >= outer.x &&
+    inner.y >= outer.y &&
+    inner.x + inner.width <= outer.x + outer.width &&
+    inner.y + inner.height <= outer.y + outer.height
+  );
+}
+
 export function boxesOverlap(a: Box, b: Box): boolean {
   return overlaps(a.x, a.width, b.x, b.width) && overlaps(a.y, a.height, b.y, b.height);
 }

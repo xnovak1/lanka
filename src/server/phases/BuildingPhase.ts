@@ -1,0 +1,95 @@
+import { definitionOf, type ItemType } from '../../shared/items/catalogue.ts';
+import type { PlacedItem } from '../../shared/items/Item.ts';
+import { canPlace } from '../../shared/items/placing.ts';
+import type { ClientMessage, PhaseView, PlayerId, RoundView } from '../../shared/protocol.ts';
+import { BUILDING_SECONDS } from '../../shared/simulation/tuning.ts';
+import { drawOffer } from '../drawOffer.ts';
+import type { Player } from '../Player.ts';
+import type { Session } from '../Session.ts';
+import type { Phase, PhaseMessage } from './Phase.ts';
+
+export interface BuildingOptions {
+  /** Who gets an Offer. Everyone else in the Session watches. */
+  playerIds: readonly PlayerId[];
+  /** The Round, with the Items that are already on the Map. */
+  view: RoundView;
+  /** Called once with every Item that is on the Map now. Moves the Session on. */
+  ended(items: readonly PlacedItem[]): void;
+}
+
+/** Lets every Player place one Item from their Offer, until all have done so or the time is up. */
+export class BuildingPhase implements Phase {
+  readonly #session: Session;
+  readonly #options: BuildingOptions;
+  readonly #offers: Map<PlayerId, readonly ItemType[]>;
+  readonly #placed = new Set<PlayerId>();
+  readonly #endsAt: number;
+  readonly #cancel: () => void;
+  #items: readonly PlacedItem[];
+
+  constructor(session: Session, options: BuildingOptions) {
+    this.#session = session;
+    this.#options = options;
+    this.#items = options.view.items;
+    const { clock, random, offerFor = () => drawOffer(random) } = session.options;
+    this.#offers = new Map(options.playerIds.map((id) => [id, offerFor(id)]));
+    this.#endsAt = clock.now() + BUILDING_SECONDS * 1000;
+    this.#cancel = clock.setTimeout(() => this.#end(), BUILDING_SECONDS * 1000);
+  }
+
+  view(): PhaseView {
+    return {
+      name: 'building',
+      ...this.#options.view,
+      items: this.#items,
+      msLeft: this.#endsAt - this.#session.options.clock.now(),
+      placed: [...this.#placed],
+    };
+  }
+
+  begun(): void {
+    for (const player of this.#session.players) {
+      const items = this.#offers.get(player.id);
+      if (items) player.send({ type: 'offer', items });
+    }
+  }
+
+  handle(player: Player, message: PhaseMessage): void {
+    if (message.type === 'place') this.#place(player, message);
+  }
+
+  playerLeft(player: Player): void {
+    this.#offers.delete(player.id);
+    this.#endIfComplete();
+  }
+
+  stop(): void {
+    this.#cancel();
+  }
+
+  #place(player: Player, { item: type, x, y, rotation }: Extract<ClientMessage, { type: 'place' }>): void {
+    if (this.#placed.has(player.id)) return;
+    if (!this.#offers.get(player.id)?.includes(type) || rotation >= definitionOf({ type }).rotations) {
+      player.send({ type: 'error', code: 'invalid-message' });
+      return;
+    }
+    if (!canPlace(this.#session.options.map, this.#items, { type, x, y, rotation })) {
+      player.send({ type: 'error', code: 'cells-not-free' });
+      return;
+    }
+    // Nobody places more than one Item in a Round.
+    const id = `${player.id}-${this.#options.view.round}`;
+    this.#items = [...this.#items, { id, type, x, y, rotation, ownerId: player.id }];
+    this.#placed.add(player.id);
+    this.#session.broadcastSession();
+    this.#endIfComplete();
+  }
+
+  #endIfComplete(): void {
+    if ([...this.#offers.keys()].every((id) => this.#placed.has(id))) this.#end();
+  }
+
+  #end(): void {
+    this.#options.ended(this.#items);
+  }
+}

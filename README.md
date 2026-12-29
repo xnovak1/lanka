@@ -31,6 +31,7 @@ Tests start the server in-process on a free port with `TestServer` and connect `
 src/
 ├── shared/                 # runs in both the server and the browser, and depends on neither
 │   ├── protocol.ts         # every WebSocket message
+│   ├── items/              # what Items do, one file each, and where they may be placed
 │   └── simulation/         # the Run in fixed steps: run.ts steps everything, movement.ts one Player,
 │                           # tuning.ts holds the values to tune, firstMap.ts the Map
 ├── server/
@@ -44,7 +45,7 @@ src/
     ├── main.ts             # picks the screen for the current phase
     ├── screens/            # HTML screens, and the one that holds the game
     ├── netcode/            # predicts the own Player, and replays the others smoothly
-    └── game/               # Phaser scenes and drawing
+    └── game/               # Phaser scenes and drawing, with one file per Item in items/
 tests/
 ├── server/                 # through the WebSocket protocol
 ├── client/                 # prediction under network delay
@@ -54,8 +55,9 @@ tests/
 
 - **New message:** add it to `protocol.ts`; a message from the browser also needs a parser in `parseClientMessage.ts`.
 - **New phase:** add its view to `PhaseView`, a file in `server/phases/`, its place in `Match.ts`, and its screen to `screenFor` in `client/main.ts`.
+- **New Item:** describe it in `shared/items/definitions/` and list it in `catalogue.ts`, then draw it in `client/game/items/` and list it in `drawings.ts`. The Building Phase, placing and scoring need no change.
 - **Simulation:** the browser repeats every step the server takes, so a step may depend only on its arguments. Avoid functions like `Math.sin`, whose results can differ between browsers.
-- **Testing a Run:** `TestRun` starts one on a Map drawn in the test and plays it in steps.
+- **Testing a Run:** `TestRun` starts one on a Map drawn in the test, with the Items the test asks for, and plays it in steps.
 - Node runs the TypeScript directly, so imports need their `.ts` extension, and syntax that generates code, such as `enum`, is not available.
 
 ## Deploy on Coolify

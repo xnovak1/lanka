@@ -10,6 +10,7 @@ import { linkedCode, sessionLink } from './sessionLink.ts';
 /** Which screen shows each phase. Phases that share a screen keep it as the Session moves on. */
 const screenFor: Record<PhaseView['name'], ScreenFactory> = {
   lobby: lobbyScreen,
+  building: gameScreen,
   run: gameScreen,
   scores: gameScreen,
   final: gameScreen,

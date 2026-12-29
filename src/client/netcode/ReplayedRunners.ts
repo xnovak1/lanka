@@ -25,6 +25,14 @@ export class ReplayedRunners {
     else this.#offset += (measured - this.#offset) * TRUST;
   }
 
+  /** The Items as they were when the others were where `at` draws them. */
+  momentAt(now: number): Pick<RunState, 'step' | 'items'> | undefined {
+    const latest = this.#states.at(-1);
+    if (!latest || this.#offset === undefined) return undefined;
+    const step = Math.max(0, Math.min(latest.step, toSteps(now) + this.#offset - STEPS_BEHIND));
+    return { step, items: (this.#states.find((state) => state.step >= step) ?? latest).items };
+  }
+
   at(now: number): Readonly<Record<PlayerId, Runner>> {
     const latest = this.#states.at(-1);
     if (!latest || this.#offset === undefined) return {};

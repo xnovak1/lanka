@@ -32,7 +32,11 @@ export const WALL_REACH = 0.1;
 export const WALL_JUMP_SPEED = 18;
 export const WALL_JUMP_PUSH = 10;
 
+/** How many cells around the start and the finish belong to their Safe Zones. */
+export const SAFE_ZONE_MARGIN = 2;
+
 /** How long each part of a Match lasts. */
+export const BUILDING_SECONDS = 20;
 export const RUN_SECONDS = 60;
 export const SCORES_SECONDS = 5;
 export const FINAL_SECONDS = 10;
@@ -40,3 +44,5 @@ export const FINAL_SECONDS = 10;
 export const FINISH_POINTS = 100;
 /** For the first, second and third to finish a Run. */
 export const PLACE_BONUSES: readonly number[] = [50, 30, 15];
+/** For the Item Owner, for each Trap Kill. */
+export const TRAP_KILL_POINTS = 20;

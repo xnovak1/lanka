@@ -11,6 +11,8 @@ export type PhaseMessage = Exclude<ClientMessage, { type: 'create' | 'join' }>;
 export interface Phase {
   /** What every Player may know about this phase. */
   view(): PhaseView;
+  /** Called once everyone knows that this phase has begun. Send what only some may know here. */
+  begun?(): void;
   /** Handles a message, ignoring any that don't suit this phase. */
   handle(player: Player, message: PhaseMessage): void;
   /** A Player has left the Session. */

@@ -37,8 +37,9 @@ export async function startServer(options: Partial<ServerOptions> = {}): Promise
     clock = realClock,
     random = Math.random,
     map = FIRST_MAP,
+    offerFor,
   } = options;
-  const sessions = new Sessions({ clock, random, map });
+  const sessions = new Sessions({ clock, random, map, offerFor });
   const connections = new Set<Connection>();
 
   const http = createServer((request, response) => {

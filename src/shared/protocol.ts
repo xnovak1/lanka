@@ -1,5 +1,7 @@
 /** The WebSocket protocol: JSON messages, one per frame, tagged by `type`. */
 
+import type { ItemType } from './items/catalogue.ts';
+import type { PlacedItem, Rotation } from './items/Item.ts';
 import type { Button } from './simulation/buttons.ts';
 import type { RunState } from './simulation/run.ts';
 
@@ -25,6 +27,8 @@ export type ClientMessage =
   /** Only from the Host, in the Lobby. */
   | { type: 'choose-rounds'; rounds: RoundCount }
   | { type: 'start' }
+  /** Places an Item from the Player's Offer. `x` and `y` are its top left cell, however it is turned. */
+  | { type: 'place'; item: ItemType; x: number; y: number; rotation: Rotation }
   /**
    * From this step of the Run on, the Player holds exactly these buttons, until a later input says
    * otherwise. Browsers send one per step, slightly before the server gets there.
@@ -37,6 +41,8 @@ export type ServerMessage =
   | { type: 'joined'; playerId: PlayerId; session: SessionView }
   /** The Session changed: a Player joined or left, or the phase changed. */
   | { type: 'session'; session: SessionView }
+  /** What this Player can choose from in the Building Phase. Nobody else gets to see it. */
+  | { type: 'offer'; items: readonly ItemType[] }
   /**
    * The Run as the server has simulated it so far, many times a second. `newestInput` is the highest
    * step for which this Player's input has arrived, so that their browser can send neither too late
@@ -54,7 +60,9 @@ export type ErrorCode =
   | 'name-taken'
   | 'session-not-found'
   | 'session-full'
-  | 'not-host';
+  | 'not-host'
+  /** The Item stays with the Player, who can try again. */
+  | 'cells-not-free';
 
 export interface SessionView {
   code: string;
@@ -73,11 +81,22 @@ export interface PlayerView {
 /** What everyone may know about the current phase of a Session, tagged by `name`. */
 export type PhaseView =
   | { name: 'lobby'; rounds: RoundCount }
-  /** `round` counts from 1 to `rounds`. Sudden Death comes after the last Round. */
-  | { name: 'run'; round: number; rounds: number; suddenDeath?: true }
-  | { name: 'scores'; round: number; rounds: number; scores: RoundScore[] }
+  /** `msLeft` counts from when the message was sent, and `placed` lists who has placed their Item. */
+  | ({ name: 'building'; msLeft: number; placed: PlayerId[] } & RoundView)
+  /** Sudden Death comes after the last Round, and has its number. */
+  | ({ name: 'run'; suddenDeath?: true } & RoundView)
+  | ({ name: 'scores'; scores: RoundScore[] } & RoundView)
   /** The end of a Match, and whether Sudden Death was played. Everyone with rank 1 has won. */
   | { name: 'final'; standings: Standing[]; suddenDeath?: true };
+
+/** What every phase of a Round has in common. */
+export interface RoundView {
+  /** Counts from 1 to `rounds`. */
+  round: number;
+  rounds: number;
+  /** Everything placed in this Match that is still on the Map, oldest first. */
+  items: readonly PlacedItem[];
+}
 
 /** Where a Player stands in the Match. Lists of these are sorted, best first. */
 export interface Standing {
@@ -91,6 +110,8 @@ export interface Standing {
 /** A Standing after a Round, with what that Round added to it. */
 export interface RoundScore extends Standing {
   gained: number;
+  /** How many other Players died to this Player's Traps. */
+  kills: number;
   /** Counts from 1. Missing if the Player didn't finish the Run. */
   place?: number;
 }

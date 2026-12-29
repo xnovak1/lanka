@@ -95,6 +95,14 @@ export class PredictedRunner {
     return { ...runner, body: { ...runner.body, x: x + this.#correction.x, y: y + this.#correction.y } };
   }
 
+  /** The Items as they should be drawn now, in step with the own Player. */
+  get moment(): Pick<RunState, 'step' | 'items'> | undefined {
+    if (!this.#current) return undefined;
+    const progress = Math.min(1, this.#pending);
+    const [from, to] = [this.#previous!.step, this.#current.step];
+    return { step: from + (to - from) * progress, items: this.#current.items };
+  }
+
   /** Simulates a new step, and tells the server what was held. */
   #play(buttons: Buttons): void {
     const step = this.#current!.step + 1;

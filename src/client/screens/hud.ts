@@ -20,6 +20,7 @@ export interface Hud {
   update(session: SessionView): void;
   /** Takes the time and the own Player's outcome from the Run. */
   receive(message: Extract<ServerMessage, { type: 'run' }>): void;
+  destroy(): void;
 }
 
 /** What a Player needs to know during a Round, above the Map. */
@@ -29,25 +30,39 @@ export function createHud(playerId: PlayerId): Hud {
   const outcome = element('p', { className: 'outcome', role: 'status' });
   const root = element('div', { className: 'hud' }, element('div', { className: 'bar' }, round, countdown), outcome);
 
+  const showSeconds = (seconds: number) => {
+    setText(countdown, String(seconds));
+    countdown.classList.toggle('hurry', seconds <= HURRY_SECONDS);
+  };
+
+  let ticking: ReturnType<typeof setInterval> | undefined;
+  /** Between two messages of a Building Phase the time passes here, unlike in a Run. */
+  const countDown = (msLeft: number) => {
+    const endsAt = performance.now() + msLeft;
+    const tick = () => showSeconds(Math.max(0, Math.ceil((endsAt - performance.now()) / 1000)));
+    ticking = setInterval(tick, 100);
+    tick();
+  };
   let isSuddenDeath = false;
 
   return {
     root,
     update({ phase }) {
-      root.hidden = phase.name !== 'run';
+      clearInterval(ticking);
+      root.hidden = phase.name !== 'run' && phase.name !== 'building';
       isSuddenDeath = phase.name === 'run' && phase.suddenDeath === true;
-      if (phase.name === 'run') {
+      if (phase.name === 'building') countDown(phase.msLeft);
+      if (phase.name === 'run' || phase.name === 'building') {
         round.textContent = isSuddenDeath ? 'Sudden Death' : `Round ${phase.round} of ${phase.rounds}`;
       } else countdown.textContent = outcome.textContent = '';
     },
     receive({ state }) {
-      const seconds = secondsLeft(state);
-      setText(countdown, String(seconds));
-      countdown.classList.toggle('hurry', seconds <= HURRY_SECONDS);
+      showSeconds(secondsLeft(state));
       const own = state.runners[playerId];
       const hint = isSuddenDeath ? SUDDEN_DEATH[own ? 'running' : 'watching'] : '';
       setText(outcome, own?.outcome ? OUTCOMES[own.outcome.type] : hint);
     },
+    destroy: () => clearInterval(ticking),
   };
 }
 

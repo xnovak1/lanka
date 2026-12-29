@@ -47,7 +47,7 @@ async function final(): Promise<{ suddenDeath?: true; standings: [string, number
 test('Players tied for first run once more while the others watch, and the first to finish wins', async () => {
   await playMatch(DROP, [], [], ['left'], ['left']);
   await run.next();
-  expect(run.phase).toEqual({ name: 'run', round: 5, rounds: 5, suddenDeath: true });
+  expect(run.phase).toEqual({ name: 'run', round: 5, rounds: 5, items: [], suddenDeath: true });
   expect(Object.keys(run.state.runners)).toEqual([run.ids[0], run.ids[1]]);
 
   // It is decided once the first has finished, although the second is still running.
@@ -183,6 +183,29 @@ test('a Player who joins after the last Run does not tie with a lone Player with
     standings: [
       ['Player 1', 0, 1],
       ['Late', 0, 2],
+    ],
+  });
+});
+
+/** Items can be placed from x = 3 to 14. */
+const HALL = drawnMap(['..................', '..................', 'S................F', '##################']);
+
+test('Sudden Death has the Items of the Match, and a Trap Kill in it gives no points', async () => {
+  run = await TestRun.start({ map: HALL, players: 2, rounds: 5, build: [{ item: 'spikes', x: 8, y: 2 }] });
+  for (let round = 1; round <= 5; round++) {
+    if (round > 1) await run.next();
+    await run.wait(60 * 60);
+  }
+  await run.next();
+  expect(run.phase).toMatchObject({ suddenDeath: true, items: [{ type: 'spikes', ownerId: run.ids[0] }] });
+  await run.play(120, [], ['right']);
+  expect(run.outcome(1)).toMatchObject({ type: 'died', trapOwnerId: run.ids[0] });
+  await run.wait(60 * 60);
+  expect(await final()).toEqual({
+    suddenDeath: true,
+    standings: [
+      ['Player 1', 0, 1],
+      ['Player 2', 0, 1],
     ],
   });
 });

@@ -66,6 +66,7 @@ export class Session {
     this.#phase.stop?.();
     this.#phase = phase;
     this.broadcastSession();
+    phase.begun?.();
   }
 
   broadcast(message: ServerMessage, except?: Player): void {

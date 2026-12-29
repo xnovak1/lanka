@@ -101,7 +101,9 @@ test('points are shown for 5 seconds, then everyone runs again from the start', 
   ana!.send({ type: 'create', name: 'Again' });
   await ana!.next('error');
   run.server.clock.advance(100);
-  expect(await phase(ana!, 'run')).toEqual({ name: 'run', round: 2, rounds: 20 });
+  expect(await phase(ana!, 'building')).toMatchObject({ round: 2, rounds: 20 });
+  run.server.clock.advance(20_000);
+  expect(await phase(ana!, 'run')).toEqual({ name: 'run', round: 2, rounds: 20, items: [] });
   run.server.clock.advance(34);
   expect((await ana!.next('run')).state).toEqual(start);
 });
@@ -129,7 +131,7 @@ test('a whole Match leads to final standings, then back to the same Lobby to pla
     const moves = [0, 1, 2].map((player) => (player === early ? (['right'] as const) : []));
     await run.play(40, ...moves.map((held) => [...held]));
     await run.play(200, ['right'], ['left'], ['right']);
-    const { scores, ...rest } = await phase(ana!, 'scores');
+    const { scores, items: _, ...rest } = await phase(ana!, 'scores');
     expect(rest).toEqual({ name: 'scores', round, rounds: 5 });
     const first = scores.find(({ place }) => place === 1);
     expect(first).toMatchObject({ player: { id: run.ids[early] }, gained: 150 });
