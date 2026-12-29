@@ -16,8 +16,8 @@ export function takeItemPictures(scene: Phaser.Scene, taken: (type: ItemType, ur
     const texture = scene.textures.addDynamicTexture(`picture-${type}`, w, h);
     if (!texture) continue;
     const figure = new ItemFigure(scene, { type, x: 0, y: 0, rotation: 0 });
-    figure.container.setScale(SCALE);
-    texture.draw(figure.container, w / 2, h / 2).render();
+    figure.container.setScale(SCALE).setPosition(w / 2, h / 2);
+    texture.draw(figure.container).render();
     figure.destroy();
     texture.snapshot((image) => {
       if (image instanceof HTMLImageElement) taken(type, image.src);

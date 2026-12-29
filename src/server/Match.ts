@@ -1,13 +1,14 @@
 import type { PlacedItem } from '../shared/items/Item.ts';
-import type { PlayerId, RoundCount, RoundView, Standing } from '../shared/protocol.ts';
+import type { PhaseView, PlayerId, RoundCount, RoundView, Standing } from '../shared/protocol.ts';
 import type { RunState } from '../shared/simulation/run.ts';
 import { FINAL_SECONDS, SCORES_SECONDS } from '../shared/simulation/tuning.ts';
 import { BuildingPhase } from './phases/BuildingPhase.ts';
 import { LobbyPhase } from './phases/LobbyPhase.ts';
 import { ResultsPhase } from './phases/ResultsPhase.ts';
-import { RunPhase } from './phases/RunPhase.ts';
+import { RunPhase, type RunOptions } from './phases/RunPhase.ts';
 import { rank, scoreRun } from './scoring.ts';
 import type { Session } from './Session.ts';
+import { firstOf, isSuddenDeathOver, rankWinnersFirst, suddenDeathWinners } from './suddenDeath.ts';
 
 /** Holds what lasts for a whole Match, and decides which phase follows which. */
 export class Match {
@@ -38,13 +39,32 @@ export class Match {
   }
 
   #startRun(): void {
-    this.#session.enter(
-      new RunPhase(this.#session, {
-        playerIds: this.#playerIds(),
-        view: { name: 'run', ...this.#view() },
-        ended: (state) => this.#showScores(state),
-      }),
-    );
+    this.#enterRun({
+      playerIds: this.#playerIds(),
+      ended: (state) => this.#showScores(state),
+    });
+  }
+
+  /** Awards no points, so nothing that happens in it is scored. */
+  #startSuddenDeath(playerIds: readonly PlayerId[]): void {
+    this.#enterRun({
+      playerIds,
+      suddenDeath: true,
+      startTogether: true,
+      isOver: isSuddenDeathOver,
+      ended: (state) =>
+        this.#showFinal({
+          name: 'final',
+          standings: rankWinnersFirst(this.#standings(), suddenDeathWinners(state)),
+          suddenDeath: true,
+        }),
+    });
+  }
+
+  /** Every Run of the Match starts here, so that Sudden Death has the same Map and Items as the others. */
+  #enterRun({ suddenDeath, ...options }: Omit<RunOptions, 'view'> & { suddenDeath?: true }): void {
+    const view = { name: 'run' as const, ...this.#view(), ...(suddenDeath && { suddenDeath }) };
+    this.#session.enter(new RunPhase(this.#session, { ...options, view }));
   }
 
   #showScores(state: RunState): void {
@@ -59,14 +79,21 @@ export class Match {
         this.#session,
         { name: 'scores', ...this.#view(), scores },
         SCORES_SECONDS,
-        () => (this.#round < this.#rounds ? this.startRound() : this.#showFinal()),
+        () => (this.#round < this.#rounds ? this.startRound() : this.#endMatch()),
       ),
     );
   }
 
-  #showFinal(): void {
+  #endMatch(): void {
+    const standings = this.#standings();
+    const first = firstOf(standings, (id) => this.#points.has(id));
+    if (first.length > 1) this.#startSuddenDeath(first);
+    else this.#showFinal({ name: 'final', standings: rankWinnersFirst(standings, first) });
+  }
+
+  #showFinal(view: Extract<PhaseView, { name: 'final' }>): void {
     this.#session.enter(
-      new ResultsPhase(this.#session, { name: 'final', standings: this.#standings() }, FINAL_SECONDS, () =>
+      new ResultsPhase(this.#session, view, FINAL_SECONDS, () =>
         this.#session.enter(new LobbyPhase(this.#session, this.#rounds)),
       ),
     );

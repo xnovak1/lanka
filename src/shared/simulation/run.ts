@@ -47,12 +47,14 @@ export function createWorld(map: GameMap, items: readonly PlacedItem[]): World {
   return { map, items, solids: [...map.terrain, ...edges(map)] };
 }
 
-export function startRun({ map, items }: World, playerIds: readonly PlayerId[]): RunState {
+/** Spreads the Players across the start, or puts all of them in the middle of it, equally far from the finish. */
+export function startRun({ map, items }: World, playerIds: readonly PlayerId[], together = false): RunState {
   const { start } = map;
-  const spacing = start.width / playerIds.length;
+  const spacing = together ? 0 : start.width / playerIds.length;
+  const first = start.x + (together ? start.width : spacing) / 2;
   const runners = playerIds.map((id, index): [PlayerId, Runner] => [
     id,
-    { body: bodyAt(start.x + spacing * (index + 0.5), start.y + start.height) },
+    { body: bodyAt(first + spacing * index, start.y + start.height) },
   ]);
   const states = items.flatMap((item): [string, unknown][] => {
     const { startState } = definitionOf(item);

@@ -83,10 +83,11 @@ export type PhaseView =
   | { name: 'lobby'; rounds: RoundCount }
   /** `msLeft` counts from when the message was sent, and `placed` lists who has placed their Item. */
   | ({ name: 'building'; msLeft: number; placed: PlayerId[] } & RoundView)
-  | ({ name: 'run' } & RoundView)
+  /** Sudden Death comes after the last Round, and has its number. */
+  | ({ name: 'run'; suddenDeath?: true } & RoundView)
   | ({ name: 'scores'; scores: RoundScore[] } & RoundView)
-  /** The end of a Match. Everyone with rank 1 has won. */
-  | { name: 'final'; standings: Standing[] };
+  /** The end of a Match, and whether Sudden Death was played. Everyone with rank 1 has won. */
+  | { name: 'final'; standings: Standing[]; suddenDeath?: true };
 
 /** What every phase of a Round has in common. */
 export interface RoundView {
@@ -102,7 +103,7 @@ export interface Standing {
   /** As they were then, because they may have left since. */
   player: PlayerView;
   points: number;
-  /** Counts from 1. Players with equally many points share the better rank. */
+  /** Counts from 1. Players with equally many points share the better rank, unless Sudden Death parted them. */
   rank: number;
 }
 

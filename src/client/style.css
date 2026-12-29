@@ -366,6 +366,11 @@ button:disabled {
   text-align: center;
 }
 
+.scores .decided {
+  margin-top: 0.5rem;
+  text-align: left;
+}
+
 /* The Map can be clicked everywhere but on the Offer itself, which is gone while placing. */
 .building {
   position: absolute;
