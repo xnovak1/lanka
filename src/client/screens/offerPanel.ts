@@ -60,6 +60,7 @@ export function createOfferPanel(playerId: PlayerId, hold: (type: ItemType | und
     },
     offer(items) {
       offer = items;
+      problem = '';
       show();
     },
     putBack: () => choose(undefined),
