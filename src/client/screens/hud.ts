@@ -15,6 +15,7 @@ export interface Hud {
   update(session: SessionView): void;
   /** Takes the time and the own Player's outcome from the Run. */
   receive(message: Extract<ServerMessage, { type: 'run' }>): void;
+  destroy(): void;
 }
 
 /** What a Player needs to know during a Round, above the Map. */
@@ -24,20 +25,35 @@ export function createHud(playerId: PlayerId): Hud {
   const outcome = element('p', { className: 'outcome', role: 'status' });
   const root = element('div', { className: 'hud' }, element('div', { className: 'bar' }, round, countdown), outcome);
 
+  const showSeconds = (seconds: number) => {
+    setText(countdown, String(seconds));
+    countdown.classList.toggle('hurry', seconds <= HURRY_SECONDS);
+  };
+
+  let ticking: ReturnType<typeof setInterval> | undefined;
+  /** Between two messages of a Building Phase the time passes here, unlike in a Run. */
+  const countDown = (msLeft: number) => {
+    const endsAt = performance.now() + msLeft;
+    const tick = () => showSeconds(Math.max(0, Math.ceil((endsAt - performance.now()) / 1000)));
+    ticking = setInterval(tick, 100);
+    tick();
+  };
+
   return {
     root,
     update({ phase }) {
-      root.hidden = phase.name !== 'run';
-      if (phase.name === 'run') round.textContent = `Round ${phase.round} of ${phase.rounds}`;
+      clearInterval(ticking);
+      root.hidden = phase.name !== 'run' && phase.name !== 'building';
+      if (phase.name === 'building') countDown(phase.msLeft);
+      if (phase.name === 'run' || phase.name === 'building') round.textContent = `Round ${phase.round} of ${phase.rounds}`;
       else countdown.textContent = outcome.textContent = '';
     },
     receive({ state }) {
-      const seconds = secondsLeft(state);
-      setText(countdown, String(seconds));
-      countdown.classList.toggle('hurry', seconds <= HURRY_SECONDS);
+      showSeconds(secondsLeft(state));
       const ended = state.runners[playerId]?.outcome;
       setText(outcome, ended ? OUTCOMES[ended.type] : '');
     },
+    destroy: () => clearInterval(ticking),
   };
 }
 

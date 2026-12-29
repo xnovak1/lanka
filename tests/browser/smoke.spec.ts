@@ -1,7 +1,16 @@
 import type { Page } from '@playwright/test';
 import { PLAYER_COLORS } from '../../src/server/playerColors.ts';
+import { FIRST_MAP } from '../../src/shared/simulation/firstMap.ts';
 import { findColor } from './findColor.ts';
 import { expect, test } from './fixtures.ts';
+
+/** Clicks the middle of a cell of the first Map, which fills the window. */
+async function clickCell(page: Page, x: number, y: number): Promise<void> {
+  const { width, height } = page.viewportSize()!;
+  const position = [((x + 0.5) * width) / FIRST_MAP.width, ((y + 0.5) * height) / FIRST_MAP.height] as const;
+  await page.mouse.move(...position);
+  await page.mouse.click(...position);
+}
 
 test('two Players meet in a Session and play a Round of a Match', async ({ server, openPage }) => {
   const host = await openPage();
@@ -31,6 +40,26 @@ test('two Players meet in a Session and play a Round of a Match', async ({ serve
 
   await host.getByRole('button', { name: 'Start the Match' }).click();
   for (const page of [host, friend]) await expect(page.locator('canvas')).toBeVisible();
+
+  // Both choose an Item and place it in mid-air. A click on cells that are taken does nothing.
+  const instruction = (page: Page) => page.getByRole('status');
+  const pickUp = async (page: Page) => {
+    await expect(instruction(page)).toContainText('Choose an Item');
+    await expect(page.getByRole('timer')).toHaveText(/^(20|1\d)$/);
+    await page.locator('.offer button').first().click();
+    await expect(instruction(page)).toContainText('click to place it');
+  };
+  await pickUp(host);
+  await host.keyboard.press('Escape');
+  await pickUp(host);
+  await clickCell(host, 20, 4);
+  await expect(instruction(host)).toContainText('Placed!');
+
+  await pickUp(friend);
+  await clickCell(friend, 20, 4);
+  await friend.keyboard.press('r');
+  await clickCell(friend, 26, 4);
+  for (const page of [host, friend]) await expect(page.getByRole('timer')).toHaveText(/^(60|5\d)$/);
 
   const where = async (page: Page, player: number) => (await findColor(page, PLAYER_COLORS[player]!))?.x ?? 0;
   for (const page of [host, friend]) {
@@ -70,6 +99,11 @@ test('two Players meet in a Session and play a Round of a Match', async ({ serve
   for (const page of [host, friend]) {
     await expect(page.getByText('Round 2 of 5')).toBeVisible({ timeout: 10_000 });
     await expect(page.getByRole('table')).toBeHidden();
+    await pickUp(page);
+  }
+  await clickCell(host, 20, 7);
+  await clickCell(friend, 26, 7);
+  for (const page of [host, friend]) {
     await expect.poll(() => where(page, 0)).toBeCloseTo(hostStart, 2);
   }
 

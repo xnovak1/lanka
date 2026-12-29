@@ -1,7 +1,10 @@
+import type { ItemType } from '../../shared/items/catalogue.ts';
 import type { SessionView } from '../../shared/protocol.ts';
 import { element } from '../element.ts';
 import type { LankaGame } from '../game/createGame.ts';
+import { ERROR_MESSAGES } from '../messages.ts';
 import { createHud } from './hud.ts';
+import { createOfferPanel } from './offerPanel.ts';
 import { scoreBoard } from './scoreBoard.ts';
 import type { ScreenFactory } from './Screen.ts';
 
@@ -13,20 +16,33 @@ export const gameScreen: ScreenFactory = (context) => {
   const { playerId } = context;
   const canvas = element('div', { className: 'canvas' });
   const hud = createHud(playerId);
+  let held: ItemType | undefined;
+  const building = createOfferPanel(playerId, (type) => {
+    held = type;
+    game?.hold(type);
+  });
   const results = element('div', { className: 'results' });
-  const root = element('section', { className: 'game' }, canvas, hud.root, results);
+  const root = element('section', { className: 'game' }, canvas, hud.root, building.root, results);
   let session: SessionView = context.session;
   let game: LankaGame | undefined;
   let destroyed = false;
 
   void import('../game/createGame.ts').then(({ createGame }) => {
-    if (!destroyed) game = createGame(canvas, { ...context, session });
+    if (destroyed) return;
+    game = createGame(canvas, {
+      ...context,
+      session,
+      putBack: building.putBack,
+      addPicture: building.addPicture,
+    });
+    game.hold(held);
   });
 
   const update = (current: SessionView) => {
     session = current;
     game?.update(current);
     hud.update(current);
+    building.update(current);
     const { phase } = current;
     const showsResults = phase.name === 'scores' || phase.name === 'final';
     results.replaceChildren(...(showsResults ? [scoreBoard(phase, playerId)] : []));
@@ -37,12 +53,15 @@ export const gameScreen: ScreenFactory = (context) => {
     root,
     update,
     message(message) {
+      if (message.type === 'offer') building.offer(message.items);
+      if (message.type === 'error') building.refused(ERROR_MESSAGES[message.code]);
       if (message.type !== 'run') return;
       game?.receive(message);
       hud.receive(message);
     },
     destroy() {
       destroyed = true;
+      hud.destroy();
       game?.destroy();
     },
   };

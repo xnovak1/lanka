@@ -8,8 +8,8 @@ export function scoreBoard(phase: ResultsView, playerId: PlayerId): HTMLElement 
   const isFinal = phase.name === 'final';
   const rows = isFinal
     ? phase.standings.map((standing) => row(standing, playerId, []))
-    : phase.scores.map((score) => row(score, playerId, [resultOf(score), `+${score.gained}`]));
-  const headings = ['Rank', 'Player', ...(isFinal ? [] : ['Run', 'Gained']), 'Points'];
+    : phase.scores.map((score) => row(score, playerId, [resultOf(score), String(score.kills), `+${score.gained}`]));
+  const headings = ['Rank', 'Player', ...(isFinal ? [] : ['Run', 'Trap Kills', 'Gained']), 'Points'];
 
   return element(
     'section',

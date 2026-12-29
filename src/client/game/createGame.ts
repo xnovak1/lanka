@@ -1,23 +1,27 @@
 import Phaser from 'phaser';
+import type { ItemType } from '../../shared/items/catalogue.ts';
 import type { ServerMessage, SessionView } from '../../shared/protocol.ts';
 import { FIRST_MAP } from '../../shared/simulation/firstMap.ts';
-import type { SessionContext } from '../screens/Screen.ts';
 import { CELL_SIZE } from './cells.ts';
-import { RunScene } from './RunScene.ts';
+import { RunScene, type GameContext } from './RunScene.ts';
 
 export interface LankaGame {
   update(session: SessionView): void;
   /** Takes over the state of the Run. */
   receive(message: Extract<ServerMessage, { type: 'run' }>): void;
+  /** Puts an Item in the Player's hand, or takes it away. */
+  hold(type: ItemType | undefined): void;
   destroy(): void;
 }
 
-export function createGame(parent: HTMLElement, context: SessionContext): LankaGame {
+export function createGame(parent: HTMLElement, context: GameContext): LankaGame {
   const run = new RunScene(context);
   const game = new Phaser.Game({
     type: Phaser.AUTO,
     backgroundColor: '#a9defa',
     banner: false,
+    // Right-click rotates an Item.
+    disableContextMenu: true,
     scale: {
       parent,
       mode: Phaser.Scale.FIT,
@@ -31,6 +35,7 @@ export function createGame(parent: HTMLElement, context: SessionContext): LankaG
   return {
     update: (session) => run.show(session),
     receive: (message) => run.receive(message.state, message.newestInput),
+    hold: (type) => run.hold(type),
     destroy: () => game.destroy(true),
   };
 }
