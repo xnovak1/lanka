@@ -35,6 +35,13 @@ export const WALL_JUMP_PUSH = 10;
 /** How many cells around the start and the finish belong to their Safe Zones. */
 export const SAFE_ZONE_MARGIN = 2;
 
+/** How long a crumbling Platform holds after the first step on it. */
+export const CRUMBLING_PLATFORM_SECONDS = 0.6;
+
+/** How far a moving Platform slides, and how long that takes in one direction. */
+export const MOVING_PLATFORM_TRAVEL = 4;
+export const MOVING_PLATFORM_SECONDS = 1.6;
+
 /** How long each part of a Match lasts. */
 export const BUILDING_SECONDS = 20;
 export const RUN_SECONDS = 60;

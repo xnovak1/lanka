@@ -33,6 +33,7 @@ src/
 │   ├── protocol.ts         # every WebSocket message
 │   ├── items/              # what Items do, one file each, and where they may be placed
 │   └── simulation/         # the Run in fixed steps: run.ts steps everything, movement.ts one Player,
+│                           # carrying.ts what moving solids do to them,
 │                           # tuning.ts holds the values to tune, firstMap.ts the Map
 ├── server/
 │   ├── startServer.ts      # HTTP, health check, WebSocket, shutdown
