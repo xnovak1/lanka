@@ -73,18 +73,18 @@ export interface PlayerView {
 /** What everyone may know about the current phase of a Session, tagged by `name`. */
 export type PhaseView =
   | { name: 'lobby'; rounds: RoundCount }
-  /** `round` counts from 1 to `rounds`. */
-  | { name: 'run'; round: number; rounds: number }
+  /** `round` counts from 1 to `rounds`. Sudden Death comes after the last Round. */
+  | { name: 'run'; round: number; rounds: number; suddenDeath?: true }
   | { name: 'scores'; round: number; rounds: number; scores: RoundScore[] }
-  /** The end of a Match. Everyone with rank 1 has won. */
-  | { name: 'final'; standings: Standing[] };
+  /** The end of a Match, and whether Sudden Death was played. Everyone with rank 1 has won. */
+  | { name: 'final'; standings: Standing[]; suddenDeath?: true };
 
 /** Where a Player stands in the Match. Lists of these are sorted, best first. */
 export interface Standing {
   /** As they were then, because they may have left since. */
   player: PlayerView;
   points: number;
-  /** Counts from 1. Players with equally many points share the better rank. */
+  /** Counts from 1. Players with equally many points share the better rank, unless Sudden Death parted them. */
   rank: number;
 }
 

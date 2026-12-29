@@ -10,6 +10,11 @@ const OUTCOMES = {
   died: 'You died. Watch the others.',
 } as const;
 
+const SUDDEN_DEATH = {
+  running: 'The first to finish wins!',
+  watching: 'First place is tied. Watch the tied Players.',
+} as const;
+
 export interface Hud {
   readonly root: HTMLElement;
   update(session: SessionView): void;
@@ -24,19 +29,24 @@ export function createHud(playerId: PlayerId): Hud {
   const outcome = element('p', { className: 'outcome', role: 'status' });
   const root = element('div', { className: 'hud' }, element('div', { className: 'bar' }, round, countdown), outcome);
 
+  let isSuddenDeath = false;
+
   return {
     root,
     update({ phase }) {
       root.hidden = phase.name !== 'run';
-      if (phase.name === 'run') round.textContent = `Round ${phase.round} of ${phase.rounds}`;
-      else countdown.textContent = outcome.textContent = '';
+      isSuddenDeath = phase.name === 'run' && phase.suddenDeath === true;
+      if (phase.name === 'run') {
+        round.textContent = isSuddenDeath ? 'Sudden Death' : `Round ${phase.round} of ${phase.rounds}`;
+      } else countdown.textContent = outcome.textContent = '';
     },
     receive({ state }) {
       const seconds = secondsLeft(state);
       setText(countdown, String(seconds));
       countdown.classList.toggle('hurry', seconds <= HURRY_SECONDS);
-      const ended = state.runners[playerId]?.outcome;
-      setText(outcome, ended ? OUTCOMES[ended.type] : '');
+      const own = state.runners[playerId];
+      const hint = isSuddenDeath ? SUDDEN_DEATH[own ? 'running' : 'watching'] : '';
+      setText(outcome, own?.outcome ? OUTCOMES[own.outcome.type] : hint);
     },
   };
 }

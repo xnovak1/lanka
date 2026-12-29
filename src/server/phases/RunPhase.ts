@@ -14,6 +14,8 @@ export interface RunOptions {
   /** Who runs. Everyone else in the Session watches. */
   playerIds: readonly PlayerId[];
   view: Extract<PhaseView, { name: 'run' }>;
+  /** Whether this state ends the Run. Normally that is once nobody is running any more. */
+  isOver?(state: RunState): boolean;
   /** Called once with how the Run ended. Moves the Session on. */
   ended(state: RunState): void;
 }
@@ -60,7 +62,7 @@ export class RunPhase implements Phase {
     const held: Record<PlayerId, Buttons> = {};
     for (const [id, inputs] of this.#inputs) held[id] = inputs.take(step);
     this.#state = stepRun(this.#world, this.#state, held);
-    const isOver = isRunOver(this.#state);
+    const isOver = (this.#options.isOver ?? isRunOver)(this.#state);
     if (isOver || step % STEPS_PER_BROADCAST === 0) this.#broadcast();
     if (isOver) this.#options.ended(this.#state);
   }
