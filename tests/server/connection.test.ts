@@ -19,6 +19,14 @@ test.each([
   '{"type":"join","name":"Ana"}',
   '{"type":"join","name":"Ana","code":1234}',
   '{"type":"start"}',
+  '{"type":"input","step":1,"held":[]}',
+  '{"type":"input","step":0,"held":[]}',
+  '{"type":"input","step":1.5,"held":[]}',
+  '{"type":"input","step":"1","held":[]}',
+  '{"type":"input","step":1}',
+  '{"type":"input","step":1,"held":"left"}',
+  '{"type":"input","step":1,"held":["fly"]}',
+  '{"type":"input","step":1,"held":["left","left","left","left","left","left","left","left","left"]}',
 ])('refuses %s and stays usable', async (data) => {
   const ana = await server.connect();
   ana.sendRaw(data);

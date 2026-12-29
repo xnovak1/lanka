@@ -30,7 +30,9 @@ Tests start the server in-process on a free port with `TestServer` and connect `
 ```text
 src/
 ├── shared/                 # runs in both the server and the browser, and depends on neither
-│   └── protocol.ts         # every WebSocket message
+│   ├── protocol.ts         # every WebSocket message
+│   └── simulation/         # the Run in fixed steps: run.ts steps everything, movement.ts one Player,
+│                           # tuning.ts holds the values to tune, firstMap.ts the Map
 ├── server/
 │   ├── startServer.ts      # HTTP, health check, WebSocket, shutdown
 │   ├── Connection.ts       # one browser: validation, limits, entering a Session
@@ -39,15 +41,19 @@ src/
 └── client/
     ├── main.ts             # picks the screen for the current phase
     ├── screens/            # HTML screens, and the one that holds the game
-    └── game/               # Phaser scenes
+    ├── netcode/            # predicts the own Player, and replays the others smoothly
+    └── game/               # Phaser scenes and drawing
 tests/
 ├── server/                 # through the WebSocket protocol
+├── client/                 # prediction under network delay
 ├── browser/                # the smoke test
 └── support/                # TestServer, FakePlayer, ManualClock
 ```
 
 - **New message:** add it to `protocol.ts`; a message from the browser also needs a parser in `parseClientMessage.ts`.
 - **New phase:** add its view to `PhaseView`, a file in `server/phases/`, and its screen to `screenFor` in `client/main.ts`.
+- **Simulation:** the browser repeats every step the server takes, so a step may depend only on its arguments. Avoid functions like `Math.sin`, whose results can differ between browsers.
+- **Testing a Run:** `TestRun` starts one on a Map drawn in the test and plays it in steps.
 - Node runs the TypeScript directly, so imports need their `.ts` extension, and syntax that generates code, such as `enum`, is not available.
 
 ## Deploy on Coolify

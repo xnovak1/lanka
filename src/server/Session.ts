@@ -53,6 +53,7 @@ export class Session {
       this.#phase.stop?.();
       return;
     }
+    this.#phase.playerLeft?.(player);
     if (player.id === this.#hostId) this.#hostId = longestPresent.id;
     this.broadcastSession();
   }

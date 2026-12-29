@@ -1,19 +1,19 @@
 import Phaser from 'phaser';
-import type { SessionView } from '../../shared/protocol.ts';
+import type { ServerMessage, SessionView } from '../../shared/protocol.ts';
+import { FIRST_MAP } from '../../shared/simulation/firstMap.ts';
 import type { SessionContext } from '../screens/Screen.ts';
+import { CELL_SIZE } from './cells.ts';
 import { RunScene } from './RunScene.ts';
-
-/** Drawn at this size, then scaled to fit the window. */
-export const GAME_WIDTH = 1536;
-export const GAME_HEIGHT = 864;
 
 export interface LankaGame {
   update(session: SessionView): void;
+  /** Takes over the state of the Run. */
+  receive(message: Extract<ServerMessage, { type: 'run' }>): void;
   destroy(): void;
 }
 
 export function createGame(parent: HTMLElement, context: SessionContext): LankaGame {
-  const run = new RunScene(context.session);
+  const run = new RunScene(context);
   const game = new Phaser.Game({
     type: Phaser.AUTO,
     backgroundColor: '#a9defa',
@@ -22,13 +22,15 @@ export function createGame(parent: HTMLElement, context: SessionContext): LankaG
       parent,
       mode: Phaser.Scale.FIT,
       autoCenter: Phaser.Scale.CENTER_BOTH,
-      width: GAME_WIDTH,
-      height: GAME_HEIGHT,
+      // The whole Map, scaled to fit the window.
+      width: FIRST_MAP.width * CELL_SIZE,
+      height: FIRST_MAP.height * CELL_SIZE,
     },
     scene: [run],
   });
   return {
     update: (session) => run.show(session),
+    receive: (message) => run.receive(message.state, message.newestInput),
     destroy: () => game.destroy(true),
   };
 }

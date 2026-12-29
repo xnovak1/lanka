@@ -1,5 +1,8 @@
 /** The WebSocket protocol: JSON messages, one per frame, tagged by `type`. */
 
+import type { Button } from './simulation/buttons.ts';
+import type { RunState } from './simulation/run.ts';
+
 export const WEBSOCKET_PATH = '/ws';
 export const MAX_PLAYERS = 10;
 export const MAX_NAME_LENGTH = 16;
@@ -14,7 +17,12 @@ export type PlayerId = string;
 export type ClientMessage =
   | { type: 'create'; name: string }
   | { type: 'join'; code: string; name: string }
-  | { type: 'start' };
+  | { type: 'start' }
+  /**
+   * From this step of the Run on, the Player holds exactly these buttons, until a later input says
+   * otherwise. Browsers send one per step, slightly before the server gets there.
+   */
+  | { type: 'input'; step: number; held: Button[] };
 
 /** Sent by the server. */
 export type ServerMessage =
@@ -22,6 +30,12 @@ export type ServerMessage =
   | { type: 'joined'; playerId: PlayerId; session: SessionView }
   /** The Session changed: a Player joined or left, or the phase changed. */
   | { type: 'session'; session: SessionView }
+  /**
+   * The Run as the server has simulated it so far, many times a second. `newestInput` is the highest
+   * step for which this Player's input has arrived, so that their browser can send neither too late
+   * nor needlessly early.
+   */
+  | { type: 'run'; state: RunState; newestInput: number }
   | { type: 'error'; code: ErrorCode }
   /** The server is about to stop, which ends every Session. */
   | { type: 'closing' };
