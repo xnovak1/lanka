@@ -17,6 +17,8 @@ export class RunScene extends Phaser.Scene {
   readonly #send: SessionContext['send'];
   #own!: PredictedRunner;
   #others!: ReplayedRunners;
+  /** What the server said last. */
+  #latest: RunState | undefined;
   readonly #characters = new Map<PlayerId, Character>();
   #session: SessionView;
   #buttons!: () => Buttons;
@@ -36,6 +38,7 @@ export class RunScene extends Phaser.Scene {
       this.#send({ type: 'input', step, held }),
     );
     this.#others = new ReplayedRunners();
+    this.#latest = undefined;
   }
 
   create(): void {
@@ -59,6 +62,7 @@ export class RunScene extends Phaser.Scene {
   }
 
   receive(state: RunState, newestInput: number): void {
+    this.#latest = state;
     this.#own.receive(state, newestInput);
     this.#others.receive(state, performance.now());
   }
@@ -70,8 +74,8 @@ export class RunScene extends Phaser.Scene {
     if (isRunning) this.#own.update(now - this.#updatedAt, this.#buttons());
     this.#updatedAt = now;
 
-    // After the Run, everyone is shown where the server says it ended.
-    const own = isRunning ? this.#own.runner : undefined;
+    // Once the Run is over, there is nothing left to predict.
+    const own = isRunning ? this.#own.runner : this.#latest?.runners[this.#playerId];
     this.#draw({ ...this.#others.at(now), ...(own && { [this.#playerId]: own }) });
   }
 

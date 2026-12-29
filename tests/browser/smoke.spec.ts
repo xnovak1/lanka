@@ -34,13 +34,16 @@ test('two Players meet in a Session and play a Round of a Match', async ({ serve
 
   // The Host walks, which both of them see, while the friend stays at the start.
   const where = async (page: Page, player: number) => (await findColor(page, PLAYER_COLORS[player]!))?.x ?? 0;
-  for (const page of [host, friend]) await expect.poll(() => where(page, 0)).toBeGreaterThan(0);
-  const [hostStart, friendStart] = [await where(host, 0), await where(host, 1)];
+  for (const page of [host, friend]) {
+    for (const player of [0, 1]) await expect.poll(() => where(page, player)).toBeGreaterThan(0);
+  }
+  const [hostStart, friendStart] = [await where(host, 0), await where(friend, 1)];
   await host.keyboard.down('ArrowRight');
   for (const page of [host, friend]) {
     await expect.poll(() => where(page, 0)).toBeGreaterThan(hostStart + 0.02);
   }
-  expect(await where(host, 1)).toBeCloseTo(friendStart, 2);
+  // On their own page the friend is drawn in front, so the Host can't cover them.
+  expect(await where(friend, 1)).toBeCloseTo(friendStart, 2);
   await expect(friend.getByRole('timer')).toHaveText(/^[45]\d$/);
 
   // Walking on leads into the pit. The Run lasts until the friend has died too.
