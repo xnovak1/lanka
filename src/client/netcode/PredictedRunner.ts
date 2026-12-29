@@ -30,6 +30,8 @@ export class PredictedRunner {
   #current: RunState | undefined;
   /** Time passed that has not been simulated yet, in steps. */
   #pending = 0;
+  /** What the Player held when last asked. */
+  #held = NOTHING_HELD;
   #correction: Position = { x: 0, y: 0 };
 
   constructor(playerId: PlayerId, world: World, send: (step: number, held: Button[]) => void) {
@@ -58,7 +60,9 @@ export class PredictedRunner {
       this.#pending = 0;
       this.#ahead.jumped(target);
     } else {
-      this.#pending += this.#ahead.note(newestInput, state.step, target);
+      // Catching up here rather than in the next frame lets the jump be smoothed below.
+      const jump = Math.min(this.#ahead.note(newestInput, state.step, target), MAX_STEPS_PER_FRAME);
+      for (let i = 0; i < jump; i++) this.#play(this.#held);
     }
 
     if (before) this.#smooth(before, this.#blend());
@@ -66,21 +70,20 @@ export class PredictedRunner {
 
   /** Lets time pass while these buttons are held. */
   update(ms: number, buttons: Buttons): void {
+    this.#held = buttons;
     if (!this.#current) return;
     this.#pending += (ms / 1000) * STEPS_PER_SECOND * this.#ahead.rate;
     this.#pending = Math.min(this.#pending, MAX_STEPS_PER_FRAME);
     while (this.#pending >= 1) {
       this.#pending -= 1;
-      const step = this.#current.step + 1;
-      this.#inputs.set(step, buttons);
-      this.#send(step, BUTTONS.filter((button) => buttons[button]));
-      this.#advance(buttons);
+      this.#play(buttons);
       this.#correction = { x: this.#correction.x * CORRECTION_LEFT, y: this.#correction.y * CORRECTION_LEFT };
     }
   }
 
   /** Lets go of everything, because the page can't see the keys any more. */
   release(): void {
+    this.#held = NOTHING_HELD;
     if (this.#current) this.#send(this.#current.step + 1, []);
   }
 
@@ -90,6 +93,14 @@ export class PredictedRunner {
     const runner = this.#blend();
     const { x, y } = runner.body;
     return { ...runner, body: { ...runner.body, x: x + this.#correction.x, y: y + this.#correction.y } };
+  }
+
+  /** Simulates a new step, and tells the server what was held. */
+  #play(buttons: Buttons): void {
+    const step = this.#current!.step + 1;
+    this.#inputs.set(step, buttons);
+    this.#send(step, BUTTONS.filter((button) => buttons[button]));
+    this.#advance(buttons);
   }
 
   #advance(buttons: Buttons): void {

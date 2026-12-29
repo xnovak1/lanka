@@ -40,6 +40,11 @@ export function boxesOverlap(a: Box, b: Box): boolean {
   return overlaps(a.x, a.width, b.x, b.width) && overlaps(a.y, a.height, b.y, b.height);
 }
 
+/** Whether nothing solid is in this space. */
+export function isFree(box: Box, solids: readonly Box[]): boolean {
+  return !solids.some((solid) => boxesOverlap(box, solid));
+}
+
 function overlaps(start: number, size: number, otherStart: number, otherSize: number): boolean {
   return start + size > otherStart + TOUCHING && otherStart + otherSize > start + TOUCHING;
 }

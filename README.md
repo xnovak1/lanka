@@ -47,6 +47,7 @@ src/
     └── game/               # Phaser scenes and drawing
 tests/
 ├── server/                 # through the WebSocket protocol
+├── client/                 # prediction under network delay
 ├── browser/                # the smoke test
 └── support/                # TestServer, FakePlayer, ManualClock
 ```
