@@ -1,0 +1,29 @@
+{
+  "name": "lanka",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "node --watch src/server/dev.ts",
+    "typecheck": "tsc && tsc -p src/shared",
+    "test": "vitest run",
+    "test:browser": "vite build && playwright test",
+    "build": "vite build",
+    "start": "node src/server/main.ts"
+  },
+  "dependencies": {
+    "sirv": "^3.0.2",
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "@types/node": "^22.20.8",
+    "@types/ws": "^8.18.2",
+    "phaser": "^4.3.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}

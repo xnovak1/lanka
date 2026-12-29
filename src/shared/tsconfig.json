@@ -1,0 +1,6 @@
+{
+  // Shared code runs in both the server and the browser, so it sees neither's APIs (ADR 0001).
+  "extends": "../../tsconfig.json",
+  "compilerOptions": { "lib": ["ES2023"], "types": [] },
+  "include": ["."]
+}

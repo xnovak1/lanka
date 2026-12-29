@@ -1,0 +1,9 @@
+services:
+  lanka:
+    build: .
+    restart: unless-stopped
+    environment:
+      PORT: 3000
+    # Reachable from this machine only. Coolify's proxy connects to the container directly.
+    ports:
+      - '127.0.0.1:${LANKA_PORT:-3000}:3000'

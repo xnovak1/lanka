@@ -1,0 +1,18 @@
+import type { ClientMessage, PhaseView } from '../../shared/protocol.ts';
+import type { Player } from '../Player.ts';
+
+/** Messages that are about the current phase rather than about entering a Session. */
+export type PhaseMessage = Exclude<ClientMessage, { type: 'create' | 'join' }>;
+
+/**
+ * One state of a Session. Each phase lives in its own file, holds its own state and timers,
+ * and moves the Session on with `session.enter(nextPhase)`.
+ */
+export interface Phase {
+  /** What every Player may know about this phase. */
+  view(): PhaseView;
+  /** Handles a message, ignoring any that don't suit this phase. */
+  handle(player: Player, message: PhaseMessage): void;
+  /** Called when the Session moves on or ends. Cancel timers here. */
+  stop?(): void;
+}
