@@ -1,5 +1,5 @@
 /** Everything a Player can hold down during a Run. */
-export const BUTTONS = ['left', 'right', 'jump'] as const;
+export const BUTTONS = ['left', 'right', 'jump', 'crouch'] as const;
 
 export type Button = (typeof BUTTONS)[number];
 
