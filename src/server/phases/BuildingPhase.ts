@@ -13,6 +13,8 @@ export interface BuildingOptions {
   playerIds: readonly PlayerId[];
   /** The Round, with the Items that are already on the Map. */
   view: RoundView;
+  /** Whether every Offer has to contain a Bomb. */
+  offersBomb: boolean;
   /** Called once with every Item that is on the Map now. Moves the Session on. */
   ended(items: readonly PlacedItem[]): void;
 }
@@ -31,7 +33,7 @@ export class BuildingPhase implements Phase {
     this.#session = session;
     this.#options = options;
     this.#items = options.view.items;
-    const { clock, random, offerFor = () => drawOffer(random) } = session.options;
+    const { clock, random, offerFor = () => drawOffer(random, options.offersBomb) } = session.options;
     this.#offers = new Map(options.playerIds.map((id) => [id, offerFor(id)]));
     this.#endsAt = clock.now() + BUILDING_SECONDS * 1000;
     this.#cancel = clock.setTimeout(() => this.#end(), BUILDING_SECONDS * 1000);
