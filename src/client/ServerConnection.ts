@@ -24,9 +24,9 @@ export class ServerConnection {
     this.#socket.addEventListener('close', () => listener.closed());
   }
 
-  /** Sends now, or as soon as the connection opens. */
+  /** Sends now, or as soon as the connection opens. Once it is closing, nobody is listening any more. */
   send(message: ClientMessage): void {
     if (this.#socket.readyState === WebSocket.CONNECTING) this.#waiting.push(message);
-    else this.#socket.send(JSON.stringify(message));
+    else if (this.#socket.readyState === WebSocket.OPEN) this.#socket.send(JSON.stringify(message));
   }
 }
