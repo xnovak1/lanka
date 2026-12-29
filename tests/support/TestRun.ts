@@ -1,14 +1,27 @@
+import type { ItemType } from '../../src/shared/items/catalogue.ts';
+import type { Rotation } from '../../src/shared/items/Item.ts';
 import type { RoundCount } from '../../src/shared/protocol.ts';
 import type { GameMap } from '../../src/shared/simulation/GameMap.ts';
 import type { Button } from '../../src/shared/simulation/buttons.ts';
 import type { Body } from '../../src/shared/simulation/movement.ts';
 import { isRunOver, type Outcome, type RunState } from '../../src/shared/simulation/run.ts';
-import { STEPS_PER_SECOND } from '../../src/shared/simulation/tuning.ts';
+import { BUILDING_SECONDS, STEPS_PER_SECOND } from '../../src/shared/simulation/tuning.ts';
 import type { FakePlayer } from './FakePlayer.ts';
 import { TestServer } from './TestServer.ts';
 
 /** The server broadcasts every second step, so tests move time in whole broadcasts. */
 const STEPS_PER_BROADCAST = 2;
+
+/** An Item for a Player to place, by its top left cell. */
+export interface Build {
+  item: ItemType;
+  x: number;
+  y: number;
+  rotation?: Rotation;
+}
+
+/** What each Player places in a Building Phase, in the order they joined. Without one, their Item is lost. */
+export type Builds = readonly (Build | undefined)[];
 
 /** A server with a started Run, played step by step through the WebSocket. */
 export class TestRun {
@@ -17,23 +30,37 @@ export class TestRun {
   readonly ids: readonly string[];
   readonly code: string;
   state!: RunState;
+  /** What the next Offers will consist of. */
+  readonly #offers: Map<string, ItemType[]>;
   /** How long ago the Run ended, if that was before the time a test asked for. */
   #endedAgo = 0;
 
-  private constructor(server: TestServer, code: string, players: FakePlayer[], ids: string[]) {
+  private constructor(
+    server: TestServer,
+    code: string,
+    players: FakePlayer[],
+    ids: string[],
+    offers: Map<string, ItemType[]>,
+  ) {
+    this.#offers = offers;
     this.code = code;
     this.server = server;
     this.players = players;
     this.ids = ids;
   }
 
-  /** Starts a Run on this Map, or on the first Map. */
+  /** Starts a Run on this Map, or on the first Map, once these Items are placed. */
   static async start({
     map,
     players: count = 1,
     rounds = 20,
-  }: { map?: GameMap; players?: number; rounds?: RoundCount } = {}): Promise<TestRun> {
-    const server = await TestServer.start(map && { map });
+    build,
+  }: { map?: GameMap; players?: number; rounds?: RoundCount; build?: Builds } = {}): Promise<TestRun> {
+    const offers = new Map<string, ItemType[]>();
+    const server = await TestServer.start({
+      ...(map && { map }),
+      offerFor: (id) => offers.get(id) ?? ['block', 'block', 'block'],
+    });
     const host = await server.connect();
     const { playerId, session } = await host.create('Player 1');
     const [players, ids] = [[host], [playerId]];
@@ -43,26 +70,46 @@ export class TestRun {
       players.push(player);
     }
     host.send({ type: 'choose-rounds', rounds });
-    const run = new TestRun(server, session.code, players, ids);
-    await run.playAgain();
+    const run = new TestRun(server, session.code, players, ids, offers);
+    await run.playAgain(build);
     return run;
   }
 
-  /** Starts a Match from the Lobby, and with it its first Run. */
-  async playAgain(): Promise<void> {
+  /** Starts a Match from the Lobby, and goes on to its first Run. */
+  async playAgain(build?: Builds): Promise<void> {
+    this.#prepareOffers(build);
     this.players[0]!.send({ type: 'start' });
-    await this.#began();
+    await this.#build(build);
   }
 
-  /** Lets the scores pass, and with that begins the next Run. */
-  async next(): Promise<void> {
+  /** Lets the scores and the Building Phase pass, and with that begins the next Run. */
+  async next(build?: Builds): Promise<void> {
+    this.#prepareOffers(build);
     this.server.clock.advance(5000 - this.#endedAgo);
-    await this.#began();
+    await this.#build(build);
   }
 
-  async #began(): Promise<void> {
+  #prepareOffers(build: Builds = []): void {
+    this.#offers.clear();
+    this.ids.forEach((id, index) => {
+      const item = build[index]?.item;
+      if (item) this.#offers.set(id, [item, item, item]);
+    });
+  }
+
+  async #build(build: Builds = []): Promise<void> {
+    for (const player of this.players) await player.session(({ phase }) => phase.name === 'building');
+    for (const [index, player] of this.players.entries()) {
+      if (!build[index]) continue;
+      const { rotation = 0, ...rest } = build[index];
+      player.send({ type: 'place', rotation, ...rest });
+      await player.settled();
+      if (player.hasUnread('error')) throw new Error(`Player ${index + 1} could not place their Item`);
+    }
+    // Otherwise the Run has begun already.
+    if (this.players.some((_, index) => !build[index])) this.server.clock.advance(BUILDING_SECONDS * 1000);
     for (const player of this.players) await player.session(({ phase }) => phase.name === 'run');
-    this.state = { step: 0, runners: {} };
+    this.state = { step: 0, runners: {}, items: {} };
     await this.wait(STEPS_PER_BROADCAST);
   }
 

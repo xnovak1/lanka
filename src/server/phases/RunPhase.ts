@@ -30,7 +30,7 @@ export class RunPhase implements Phase {
   constructor(session: Session, options: RunOptions) {
     this.#session = session;
     this.#options = options;
-    this.#world = createWorld(session.options.map);
+    this.#world = createWorld(session.options.map, options.view.items);
     this.#state = startRun(this.#world, options.playerIds);
     for (const id of options.playerIds) this.#inputs.set(id, new PlayerInputs());
     this.#stopTimer = everyStep(session.options.clock, () => this.#step());

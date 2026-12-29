@@ -1,3 +1,6 @@
+import { definitionOf } from '../items/catalogue.ts';
+import type { Moment, PlacedItem } from '../items/Item.ts';
+import { onMap } from '../items/placing.ts';
 import type { PlayerId } from '../protocol.ts';
 import { NOTHING_HELD, type Buttons } from './buttons.ts';
 import { boxesOverlap, type Box } from './collision.ts';
@@ -8,6 +11,9 @@ import { RUN_SECONDS, STEPS_PER_SECOND } from './tuning.ts';
 /** What stays the same during a Run. Build it once per Run with `createWorld`. */
 export interface World {
   readonly map: GameMap;
+  /** In the order they were placed. */
+  readonly items: readonly PlacedItem[];
+  /** The solid parts of the Map. Items add theirs at every step. */
   readonly solids: readonly Box[];
 }
 
@@ -16,6 +22,8 @@ export interface RunState {
   /** How many steps have been simulated. */
   readonly step: number;
   readonly runners: Readonly<Record<PlayerId, Runner>>;
+  /** What Items remember, by their id. Only for those that have a `startState`. */
+  readonly items: Readonly<Record<string, unknown>>;
 }
 
 /** One Player taking part in a Run. */
@@ -29,32 +37,49 @@ export interface Outcome {
   readonly type: 'finished' | 'died';
   /** The step in which it happened. */
   readonly step: number;
+  /** The Item Owner of the Trap that killed the Player. Missing if it was the pit. */
+  readonly trapOwnerId?: PlayerId;
 }
 
 const RUN_STEPS = RUN_SECONDS * STEPS_PER_SECOND;
 
-export function createWorld(map: GameMap): World {
-  return { map, solids: [...map.terrain, ...edges(map)] };
+export function createWorld(map: GameMap, items: readonly PlacedItem[]): World {
+  return { map, items, solids: [...map.terrain, ...edges(map)] };
 }
 
-export function startRun({ map }: World, playerIds: readonly PlayerId[]): RunState {
+export function startRun({ map, items }: World, playerIds: readonly PlayerId[]): RunState {
   const { start } = map;
   const spacing = start.width / playerIds.length;
   const runners = playerIds.map((id, index): [PlayerId, Runner] => [
     id,
     { body: bodyAt(start.x + spacing * (index + 0.5), start.y + start.height) },
   ]);
-  return { step: 0, runners: Object.fromEntries(runners) };
+  const states = items.flatMap((item): [string, unknown][] => {
+    const { startState } = definitionOf(item);
+    return startState === undefined ? [] : [[item.id, startState]];
+  });
+  return { step: 0, runners: Object.fromEntries(runners), items: Object.fromEntries(states) };
 }
 
 /** Advances a Run by one step. The same arguments always give the same result, on any computer. */
 export function stepRun(world: World, state: RunState, held: Readonly<Record<PlayerId, Buttons>>): RunState {
   const step = state.step + 1;
+  const momentOf = (item: PlacedItem): Moment => ({ step, state: state.items[item.id] });
+  const solids = [...world.solids, ...boxesOf(world.items, 'solids', momentOf).map(({ box }) => box)];
+  const dangers = boxesOf(world.items, 'danger', momentOf);
+
   const runners: Record<PlayerId, Runner> = {};
   for (const [id, runner] of Object.entries(state.runners)) {
-    runners[id] = stepRunner(world, runner, held[id] ?? NOTHING_HELD, step);
+    const body = moveRunner(world, runner, held[id] ?? NOTHING_HELD, solids, momentOf);
+    runners[id] = { body, ...outcomeOf(world, runner, body, dangers, step) };
   }
-  return { step, runners };
+  const running = Object.values(runners).flatMap(({ body, outcome }) => (outcome ? [] : [body]));
+  const items: Record<string, unknown> = { ...state.items };
+  for (const item of world.items) {
+    const { nextState } = definitionOf(item);
+    if (nextState) items[item.id] = nextState(running, item, momentOf(item));
+  }
+  return { step, runners, items };
 }
 
 /** Whether nobody is running any more, or the time is up. */
@@ -67,16 +92,50 @@ export function secondsLeft({ step }: RunState): number {
   return Math.max(0, Math.ceil((RUN_STEPS - step) / STEPS_PER_SECOND));
 }
 
-function stepRunner({ map, solids }: World, runner: Runner, buttons: Buttons, step: number): Runner {
-  const { outcome } = runner;
-  if (outcome?.type === 'died') return runner;
-  // Whoever has finished only comes to rest.
-  if (outcome) return { outcome, body: stepBody(runner.body, NOTHING_HELD, solids) };
+/** The solid or dangerous boxes of all Items on the Map at one moment. */
+function boxesOf(
+  items: readonly PlacedItem[],
+  kind: 'solids' | 'danger',
+  momentOf: (item: PlacedItem) => Moment,
+): { item: PlacedItem; box: Box }[] {
+  return items.flatMap((item) => {
+    const boxes = definitionOf(item)[kind]?.(momentOf(item)) ?? [];
+    return boxes.map((box) => ({ item, box: onMap(item, box) }));
+  });
+}
 
-  const body = stepBody(runner.body, buttons, solids);
-  if (body.y > map.height) return { body, outcome: { type: 'died', step } };
-  if (boxesOverlap(bodyBox(body), map.finish)) return { body, outcome: { type: 'finished', step } };
-  return { body };
+function moveRunner(
+  { items }: World,
+  { body, outcome }: Runner,
+  buttons: Buttons,
+  solids: readonly Box[],
+  momentOf: (item: PlacedItem) => Moment,
+): Body {
+  if (outcome?.type === 'died') return body;
+  // Whoever has finished only comes to rest.
+  if (outcome) return stepBody(body, NOTHING_HELD, solids);
+  const affected = items.reduce(
+    (current, item) => definitionOf(item).affect?.(current, item, momentOf(item)) ?? current,
+    body,
+  );
+  return stepBody(affected, buttons, solids);
+}
+
+function outcomeOf(
+  { map }: World,
+  { outcome }: Runner,
+  body: Body,
+  dangers: readonly { item: PlacedItem; box: Box }[],
+  step: number,
+): Pick<Runner, 'outcome'> {
+  if (outcome) return { outcome };
+  if (body.y > map.height) return { outcome: { type: 'died', step } };
+  const box = bodyBox(body);
+  // Whoever touches several Traps at once dies to the one placed first.
+  const trap = dangers.find((danger) => boxesOverlap(box, danger.box))?.item;
+  if (trap) return { outcome: { type: 'died', step, trapOwnerId: trap.ownerId } };
+  if (boxesOverlap(box, map.finish)) return { outcome: { type: 'finished', step } };
+  return {};
 }
 
 /** Walls around the Map on every side but the bottom, where the pit is open. */

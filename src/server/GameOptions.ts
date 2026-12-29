@@ -1,4 +1,6 @@
 import type { GameMap } from '../shared/simulation/GameMap.ts';
+import type { ItemType } from '../shared/items/catalogue.ts';
+import type { PlayerId } from '../shared/protocol.ts';
 import type { Clock } from './Clock.ts';
 
 /** What Sessions need from outside. Tests replace these to control a Match. */
@@ -8,4 +10,6 @@ export interface GameOptions {
   random: () => number;
   /** Browsers always draw and predict on the first Map, so only tests without a browser can replace it. */
   map: GameMap;
+  /** Chooses Offers in place of chance. */
+  offerFor?: (playerId: PlayerId) => readonly ItemType[];
 }

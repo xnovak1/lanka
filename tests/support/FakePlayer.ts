@@ -49,6 +49,11 @@ export class FakePlayer {
     });
   }
 
+  /** Whether a message of this type has arrived that `next` hasn't come to yet. */
+  hasUnread(type: ServerMessage['type']): boolean {
+    return this.#unread.some((message) => message.type === type);
+  }
+
   /** The next unread message of this type that matches. Earlier messages are skipped for good. */
   async next<T extends ServerMessage['type']>(
     type: T,

@@ -9,7 +9,7 @@ import { RUN_SPEED, STEPS_PER_SECOND } from '../../src/shared/simulation/tuning.
 const FIELD = drawnMap([`S${'.'.repeat(58)}F`, '#'.repeat(60)]);
 
 test.each([1, 3, 6, 9])('a Player walking from the first moment moves smoothly at %i steps of delay', (delay) => {
-  const world = createWorld(FIELD);
+  const world = createWorld(FIELD, []);
   const inputs = new PlayerInputs();
   const right = holding(['right']);
   const arriving: { at: number; deliver: () => void }[] = [];

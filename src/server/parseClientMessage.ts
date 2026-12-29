@@ -1,3 +1,5 @@
+import { ITEMS, type ItemType } from '../shared/items/catalogue.ts';
+import type { Rotation } from '../shared/items/Item.ts';
 import { ROUND_COUNTS, type ClientMessage } from '../shared/protocol.ts';
 import { BUTTONS, type Button } from '../shared/simulation/buttons.ts';
 
@@ -16,11 +18,23 @@ const parsers: Parsers = {
     return rounds && { type: 'choose-rounds', rounds };
   },
   start: () => ({ type: 'start' }),
+  place: ({ item, x, y, rotation }) =>
+    isItemType(item) && Number.isSafeInteger(x) && Number.isSafeInteger(y) && isRotation(rotation)
+      ? { type: 'place', item, x: x as number, y: y as number, rotation }
+      : undefined,
   input: ({ step, held }) =>
     Number.isSafeInteger(step) && (step as number) > 0 && isButtons(held)
       ? { type: 'input', step: step as number, held }
       : undefined,
 };
+
+function isItemType(value: unknown): value is ItemType {
+  return typeof value === 'string' && Object.hasOwn(ITEMS, value);
+}
+
+function isRotation(value: unknown): value is Rotation {
+  return value === 0 || value === 1 || value === 2 || value === 3;
+}
 
 function isButtons(value: unknown): value is Button[] {
   return (

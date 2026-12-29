@@ -1,0 +1,44 @@
+import { boxesOverlap, contains, type Box } from '../simulation/collision.ts';
+import type { GameMap } from '../simulation/GameMap.ts';
+import { definitionOf } from './catalogue.ts';
+import type { PlacedItem, Rotation } from './Item.ts';
+
+/** An Item somewhere, whether it has been placed or is only being considered. */
+export type Placement = Pick<PlacedItem, 'type' | 'x' | 'y' | 'rotation'>;
+
+/** The cells an Item takes up. */
+export function footprint(item: Placement): Box {
+  return onMap(item, { x: 0, y: 0, ...definitionOf(item).size });
+}
+
+/** Where a box that belongs to an Item is on the Map, now that the Item has been placed and turned. */
+export function onMap(item: Placement, box: Box): Box {
+  const { width, height } = definitionOf(item).size;
+  const turned = turn(box, item.rotation, width, height);
+  return { ...turned, x: item.x + turned.x, y: item.y + turned.y };
+}
+
+function turn(box: Box, rotation: Rotation, width: number, height: number): Box {
+  const right = width - box.x - box.width;
+  const below = height - box.y - box.height;
+  switch (rotation) {
+    case 0:
+      return box;
+    case 1:
+      return { x: below, y: box.x, width: box.height, height: box.width };
+    case 2:
+      return { x: right, y: below, width: box.width, height: box.height };
+    case 3:
+      return { x: box.y, y: right, width: box.height, height: box.width };
+  }
+}
+
+/** Whether an Item may be placed here: inside the Map, on free cells, and outside the Safe Zones. */
+export function canPlace(map: GameMap, items: readonly PlacedItem[], placement: Placement): boolean {
+  const cells = footprint(placement);
+  const isBlocked = (box: Box) => boxesOverlap(cells, box);
+  if (!contains({ x: 0, y: 0, width: map.width, height: map.height }, cells)) return false;
+  if (map.terrain.some(isBlocked) || map.safeZones.some(isBlocked)) return false;
+  // Bombs go over other Items, because they are meant to remove them.
+  return definitionOf(placement).category === 'bomb' || !items.some((item) => isBlocked(footprint(item)));
+}
