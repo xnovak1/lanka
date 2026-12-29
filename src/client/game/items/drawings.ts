@@ -1,10 +1,12 @@
 import type { ItemType } from '../../../shared/items/catalogue.ts';
 import { drawBlock } from './drawBlock.ts';
 import { drawBomb } from './drawBomb.ts';
+import { drawCrumblingPlatform } from './drawCrumblingPlatform.ts';
 import type { Drawing } from './Drawing.ts';
 import { drawFan } from './drawFan.ts';
 import { drawFireplace } from './drawFireplace.ts';
 import { drawIce } from './drawIce.ts';
+import { drawMovingPlatform } from './drawMovingPlatform.ts';
 import { drawPlank } from './drawPlank.ts';
 import { drawSaw } from './drawSaw.ts';
 import { drawSpikes } from './drawSpikes.ts';
@@ -14,9 +16,11 @@ import { drawSpring } from './drawSpring.ts';
 export const DRAWINGS: Record<ItemType, Drawing> = {
   block: drawBlock,
   bomb: drawBomb,
+  crumblingPlatform: drawCrumblingPlatform,
   fan: drawFan,
   fireplace: drawFireplace,
   ice: drawIce,
+  movingPlatform: drawMovingPlatform,
   plank: drawPlank,
   saw: drawSaw,
   spikes: drawSpikes,

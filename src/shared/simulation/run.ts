@@ -3,6 +3,7 @@ import type { Moment, PlacedItem } from '../items/Item.ts';
 import { onMap } from '../items/placing.ts';
 import type { PlayerId } from '../protocol.ts';
 import { NOTHING_HELD, type Buttons } from './buttons.ts';
+import { carryBody, type MovingSolid } from './carrying.ts';
 import { boxesOverlap, type Box } from './collision.ts';
 import type { GameMap } from './GameMap.ts';
 import { bodyAt, bodyBox, stepBody, type Body } from './movement.ts';
@@ -67,12 +68,14 @@ export function startRun({ map, items }: World, playerIds: readonly PlayerId[], 
 export function stepRun(world: World, state: RunState, held: Readonly<Record<PlayerId, Buttons>>): RunState {
   const step = state.step + 1;
   const momentOf = (item: PlacedItem): Moment => ({ step, state: state.items[item.id] });
-  const solids = [...world.solids, ...boxesOf(world.items, 'solids', momentOf).map(({ box }) => box)];
-  const dangers = boxesOf(world.items, 'danger', momentOf);
+  const moving = followSolids(world, state.items, state.step, step);
+  const solids = moving.map(({ to }) => to);
+  const dangers = dangersOf(world.items, momentOf);
 
   const runners: Record<PlayerId, Runner> = {};
   for (const [id, runner] of Object.entries(state.runners)) {
-    const body = moveRunner(world, runner, held[id] ?? NOTHING_HELD, solids, momentOf);
+    const carried = runner.outcome?.type === 'died' ? runner : { ...runner, body: carryBody(runner.body, moving) };
+    const body = moveRunner(world, carried, held[id] ?? NOTHING_HELD, solids, momentOf);
     runners[id] = { body, ...outcomeOf(world, runner, body, dangers, step) };
   }
   const running = Object.values(runners).flatMap(({ body, outcome }) => (outcome ? [] : [body]));
@@ -94,14 +97,32 @@ export function secondsLeft({ step }: RunState): number {
   return Math.max(0, Math.ceil((RUN_STEPS - step) / STEPS_PER_SECOND));
 }
 
-/** The solid or dangerous boxes of all Items on the Map at one moment. */
-function boxesOf(
+/** Everything solid at one step, and where it was at another. */
+export function followSolids(
+  { solids, items }: World,
+  remembered: RunState['items'],
+  fromStep: number,
+  toStep: number,
+): MovingSolid[] {
+  const moving = items.flatMap((item) => {
+    // The state is the same for both, so all that differs is motion.
+    const boxesAt = (step: number) => definitionOf(item).solids?.({ step, state: remembered[item.id] }) ?? [];
+    const before = boxesAt(fromStep);
+    return boxesAt(toStep).map((box, index) => {
+      const to = onMap(item, box);
+      return { from: before[index] ? onMap(item, before[index]) : to, to };
+    });
+  });
+  return [...solids.map((box) => ({ from: box, to: box })), ...moving];
+}
+
+/** The dangerous boxes of all Items on the Map at one moment. */
+function dangersOf(
   items: readonly PlacedItem[],
-  kind: 'solids' | 'danger',
   momentOf: (item: PlacedItem) => Moment,
 ): { item: PlacedItem; box: Box }[] {
   return items.flatMap((item) => {
-    const boxes = definitionOf(item)[kind]?.(momentOf(item)) ?? [];
+    const boxes = definitionOf(item).danger?.(momentOf(item)) ?? [];
     return boxes.map((box) => ({ item, box: onMap(item, box) }));
   });
 }

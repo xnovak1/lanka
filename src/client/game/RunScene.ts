@@ -5,9 +5,10 @@ import type { PlacedItem } from '../../shared/items/Item.ts';
 import type { PlayerId, SessionView } from '../../shared/protocol.ts';
 import type { Buttons } from '../../shared/simulation/buttons.ts';
 import { FIRST_MAP } from '../../shared/simulation/firstMap.ts';
-import { createWorld, type Runner, type RunState } from '../../shared/simulation/run.ts';
+import { createWorld, type Runner, type RunState, type World } from '../../shared/simulation/run.ts';
 import { PredictedRunner } from '../netcode/PredictedRunner.ts';
 import { ReplayedRunners } from '../netcode/ReplayedRunners.ts';
+import { rideAlong } from '../netcode/rideAlong.ts';
 import type { SessionContext } from '../screens/Screen.ts';
 import { Character } from './Character.ts';
 import { drawBuildingGuides } from './drawBuildingGuides.ts';
@@ -34,6 +35,7 @@ export class RunScene extends Phaser.Scene {
   #placer: ItemPlacer | undefined;
   #items!: ItemFigures;
   #guides!: Phaser.GameObjects.Container;
+  #world!: World;
   #own!: PredictedRunner;
   #others!: ReplayedRunners;
   /** What the server said last. */
@@ -53,7 +55,8 @@ export class RunScene extends Phaser.Scene {
 
   /** Every Run starts again at step 0, so nothing may be left of the one before. */
   #prepareRun(): void {
-    this.#own = new PredictedRunner(this.#playerId, createWorld(FIRST_MAP, this.#placedItems), (step, held) =>
+    this.#world = createWorld(FIRST_MAP, this.#placedItems);
+    this.#own = new PredictedRunner(this.#playerId, this.#world, (step, held) =>
       this.#context.send({ type: 'input', step, held }),
     );
     this.#others = new ReplayedRunners();
@@ -122,13 +125,17 @@ export class RunScene extends Phaser.Scene {
     const { name } = this.#session.phase;
     // The Items stay where they are behind the final standings.
     if (name !== 'final') this.#items.update(this.#placedItems);
-    this.#items.show(isRunning ? (this.#own.moment ?? this.#others.momentAt(now)) : this.#latest);
+    const past = this.#others.momentAt(now);
+    const shown = isRunning ? (this.#own.moment ?? past) : this.#latest;
+    this.#items.show(shown);
     this.#guides.setVisible(name === 'building');
     this.#placer!.update(this.#placedItems);
 
     // Once the Run is over, there is nothing left to predict.
     const own = isRunning ? this.#own.runner : this.#latest?.runners[this.#playerId];
-    this.#draw({ ...this.#others.at(now), ...(own && { [this.#playerId]: own }) });
+    const others = this.#others.at(now);
+    const onItems = past && shown ? rideAlong(others, this.#world, past, shown.step) : others;
+    this.#draw({ ...onItems, ...(own && { [this.#playerId]: own }) });
   }
 
   #draw(runners: Readonly<Record<PlayerId, Runner>>): void {
