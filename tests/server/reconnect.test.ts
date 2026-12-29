@@ -1,12 +1,23 @@
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, beforeEach, expect, test } from 'vitest';
 import type { PhaseView, SessionView } from '../../src/shared/protocol.ts';
 import type { ItemType } from '../../src/shared/items/catalogue.ts';
-import { drawnMap } from '../../src/shared/simulation/GameMap.ts';
+import { drawnMap, type GameMap } from '../../src/shared/simulation/GameMap.ts';
 import type { FakePlayer } from '../support/FakePlayer.ts';
 import { TestServer } from '../support/TestServer.ts';
 
 /** Room to place Items between the Safe Zones, a finish to walk to on the right and a pit on the left. */
 const MAP = drawnMap(['............', '............', '..SSS......F', '..##########']);
+
+/** Long enough for a flamethrower. */
+const HALL = drawnMap([
+  '..................',
+  '..................',
+  '..................',
+  '..................',
+  '..................',
+  'S................F',
+  '##################',
+]);
 
 const ROUNDS = 5;
 const SECOND = 1000;
@@ -24,6 +35,12 @@ interface Friend {
 
 let server: TestServer;
 let code: string;
+let map: GameMap;
+let offer: ItemType[];
+beforeEach(() => {
+  map = MAP;
+  offer = ['block', 'plank', 'spikes'];
+});
 afterEach(() => server.stop());
 
 async function enter(name: string): Promise<Friend & { session: SessionView }> {
@@ -35,8 +52,7 @@ async function enter(name: string): Promise<Friend & { session: SessionView }> {
 
 /** Everyone in one Lobby. The first is the Host. */
 async function gather(...names: string[]): Promise<Friend[]> {
-  const offerFor = (): ItemType[] => ['block', 'plank', 'spikes'];
-  server = await TestServer.start({ map: MAP, offerFor });
+  server = await TestServer.start({ map, offerFor: () => offer });
   code = '';
   const friends: Friend[] = [];
   for (const name of names) friends.push(await enter(name));
@@ -280,12 +296,36 @@ test('Run: a Trap Kill still gives points after the Player who died has disconne
   await hold(ben!, 'right');
   server.clock.advance(3 * SECOND);
   const { state } = await ana!.player.next('run', ({ state }) => state.runners[ben!.id]!.outcome !== undefined);
-  expect(state.runners[ben!.id]!.outcome).toMatchObject({ type: 'died', trapOwnerId: ana!.id });
+  expect(state.runners[ben!.id]!.outcome).toMatchObject({ type: 'died', trapOwnerIds: [ana!.id] });
 
   await drop(ben!, ana!);
   await hold(ana!, 'left');
   server.clock.advance(4 * SECOND);
   expect(pointsOf((await seen(ana!, 'scores')).phase)).toEqual({ Ana: 20, Ben: 0 });
+});
+
+test('Run: both owners of a Combo get their share after disconnecting', async () => {
+  map = HALL;
+  offer = ['fan', 'fireplace', 'block'];
+  const friends = await gather('Ana', 'Ben', 'Cai');
+  const [ana, ben, cai] = friends;
+  await start(friends);
+  // A flamethrower along the floor, which nobody can pass.
+  ana!.player.send({ type: 'place', item: 'fan', x: 12, y: 5, rotation: 3 });
+  await seen(cai!, 'building');
+  ben!.player.send({ type: 'place', item: 'fireplace', x: 12, y: 3, rotation: 0 });
+  await seen(cai!, 'building');
+  // Ana misses the whole Run, and Ben is dead before the fire burns.
+  await drop(ana!, cai!);
+  await startRun([ben!, cai!]);
+  await drop(ben!, cai!);
+  await hold(cai!, 'right');
+  server.clock.advance(5 * SECOND);
+  const { state } = await cai!.player.next('run', ({ state }) => state.runners[cai!.id]!.outcome !== undefined);
+  expect(state.runners[cai!.id]!.outcome).toMatchObject({ type: 'died', trapOwnerIds: [ana!.id, ben!.id] });
+  expect(Object.keys(state.runners)).not.toContain(ana!.id);
+  expect(pointsOf((await seen(cai!, 'scores')).phase)).toEqual({ Ana: 10, Ben: 10, Cai: 0 });
+  expect(pointsOf((await comeBack(ana!)).phase)).toEqual({ Ana: 10, Ben: 10, Cai: 0 });
 });
 
 test('scores: a Player returns to the same points, and plays on', async () => {
