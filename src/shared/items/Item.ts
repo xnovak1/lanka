@@ -47,7 +47,10 @@ export interface ItemDefinition<State = unknown> {
   /** In how many directions it can be turned. A half turn of something with 2 looks the same again. */
   readonly rotations: 1 | 2 | 4;
 
-  /** Space beyond its own cells that it can affect. The preview shows it. */
+  /**
+   * Space beyond its own cells that it can affect. The preview shows it. That of a Trap or a Platform
+   * has to stay out of the Safe Zones, so it must cover everywhere its `danger` or `solids` can be.
+   */
   readonly reach?: readonly Box[];
   /** What Players can stand on and bump into. */
   solids?(moment: Moment<State>): readonly Box[];
