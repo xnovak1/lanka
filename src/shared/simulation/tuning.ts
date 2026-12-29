@@ -46,3 +46,9 @@ export const FINISH_POINTS = 100;
 export const PLACE_BONUSES: readonly number[] = [50, 30, 15];
 /** For the Item Owner, for each Trap Kill. */
 export const TRAP_KILL_POINTS = 20;
+
+/** How long a saw takes to the other end of its track and back. */
+export const SAW_SECONDS = 2.4;
+
+/** What a fireplace does in turn, starting with the first. */
+export const FIRE = { safeSeconds: 1.4, warningSeconds: 0.7, burningSeconds: 1.2 } as const;
