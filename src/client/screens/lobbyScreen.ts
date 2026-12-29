@@ -1,4 +1,4 @@
-import type { PlayerView, SessionView } from '../../shared/protocol.ts';
+import { ROUND_COUNTS, type PlayerView, type RoundCount, type SessionView } from '../../shared/protocol.ts';
 import { element } from '../element.ts';
 import { sessionLink } from '../sessionLink.ts';
 import type { ScreenFactory } from './Screen.ts';
@@ -40,6 +40,15 @@ export const lobbyScreen: ScreenFactory = ({ playerId, session, send }) => {
     controls.append(element('dt', {}, keys), element('dd', {}, action));
   }
 
+  const rounds = element(
+    'select',
+    { id: 'rounds' },
+    ...ROUND_COUNTS.map((count) => element('option', { value: String(count) }, String(count))),
+  );
+  rounds.addEventListener('change', () => {
+    send({ type: 'choose-rounds', rounds: Number(rounds.value) as RoundCount });
+  });
+
   const startButton = element('button', { type: 'button', className: 'primary' }, 'Start the Match');
   startButton.addEventListener('click', () => send({ type: 'start' }));
   const waiting = element('p', { className: 'waiting' }, 'Waiting for the Host to start the Match.');
@@ -60,6 +69,7 @@ export const lobbyScreen: ScreenFactory = ({ playerId, session, send }) => {
       element('div', {}, playersHeading, players),
       element('div', {}, element('h2', {}, 'Controls'), controls),
     ),
+    element('div', { className: 'rounds' }, element('label', { htmlFor: 'rounds' }, 'Rounds'), rounds),
     startButton,
     waiting,
   );
@@ -68,6 +78,8 @@ export const lobbyScreen: ScreenFactory = ({ playerId, session, send }) => {
     playersHeading.textContent = `Players (${current.players.length})`;
     players.replaceChildren(...current.players.map((player) => playerRow(player, current, playerId)));
     const isHost = current.hostId === playerId;
+    if (current.phase.name === 'lobby') rounds.value = String(current.phase.rounds);
+    rounds.disabled = !isHost;
     startButton.hidden = !isHost;
     waiting.hidden = isHost;
   };

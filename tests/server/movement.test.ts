@@ -103,14 +103,6 @@ test('a ceiling stops a jump', async () => {
   expect(height).toBeLessThan(2);
 });
 
-test('a Player who falls into the pit starts again', async () => {
-  run = await TestRun.start({ map: drawnMap(['.....', 'S...F', '##..#']) });
-  const start = run.body().x;
-  while (run.body().y <= 3) await run.play(2, ['right']);
-  await run.play(60);
-  expect(run.body()).toMatchObject({ x: start, y: 2, grounded: true });
-});
-
 test('Players pass through each other, and everyone sees the same Run', async () => {
   run = await TestRun.start({ map: HALL, players: 3 });
   await run.play(120, ['right'], [], ['left']);

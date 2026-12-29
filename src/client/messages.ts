@@ -8,7 +8,7 @@ export const ERROR_MESSAGES: Record<ErrorCode, string> = {
   'name-taken': 'Someone in this Session already has that name. Choose another one.',
   'session-not-found': 'There is no Session with that code. Check it and try again.',
   'session-full': `That Session is full. It already has ${MAX_PLAYERS} Players.`,
-  'not-host': 'Only the Host can start the Match.',
+  'not-host': 'Only the Host can do that.',
 };
 
 export const CONNECTION_FAILED = 'Could not reach the server. Try again in a moment.';

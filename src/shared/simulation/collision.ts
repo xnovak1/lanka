@@ -36,6 +36,10 @@ export function moveBox(box: Box, dx: number, dy: number, solids: readonly Box[]
   return { dx: allowedX, dy: allowedY, hitX: allowedX !== dx, hitY: allowedY !== dy };
 }
 
+export function boxesOverlap(a: Box, b: Box): boolean {
+  return overlaps(a.x, a.width, b.x, b.width) && overlaps(a.y, a.height, b.y, b.height);
+}
+
 function overlaps(start: number, size: number, otherStart: number, otherSize: number): boolean {
   return start + size > otherStart + TOUCHING && otherStart + otherSize > start + TOUCHING;
 }

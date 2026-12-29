@@ -1,4 +1,4 @@
-import type { ClientMessage } from '../shared/protocol.ts';
+import { ROUND_COUNTS, type ClientMessage } from '../shared/protocol.ts';
 import { BUTTONS, type Button } from '../shared/simulation/buttons.ts';
 
 type Fields = Record<string, unknown>;
@@ -11,6 +11,10 @@ const parsers: Parsers = {
   create: ({ name }) => (typeof name === 'string' ? { type: 'create', name } : undefined),
   join: ({ code, name }) =>
     typeof code === 'string' && typeof name === 'string' ? { type: 'join', code, name } : undefined,
+  'choose-rounds': (fields) => {
+    const rounds = ROUND_COUNTS.find((count) => count === fields.rounds);
+    return rounds && { type: 'choose-rounds', rounds };
+  },
   start: () => ({ type: 'start' }),
   input: ({ step, held }) =>
     Number.isSafeInteger(step) && (step as number) > 0 && isButtons(held)

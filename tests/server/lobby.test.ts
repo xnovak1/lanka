@@ -16,7 +16,7 @@ test('a Player creates a Session, gets a 4-letter code and becomes its Host', as
     { id: playerId, name: 'Ana', color: expect.stringMatching(/^#[0-9a-f]{6}$/) },
   ]);
   expect(session.hostId).toBe(playerId);
-  expect(session.phase).toEqual({ name: 'lobby' });
+  expect(session.phase).toEqual({ name: 'lobby', rounds: 20 });
 });
 
 test('friends join with the code in any case, and everyone sees the Lobby update', async () => {
@@ -107,6 +107,22 @@ test('only the Host can start, and everyone sees it', async () => {
   for (const player of [ana, ben]) {
     await player.session(({ phase }) => phase.name !== 'lobby');
   }
+});
+
+test('the Host chooses 5, 10, 15 or 20 Rounds, and everyone sees it', async () => {
+  const [ana, ben] = [await server.connect(), await server.connect()];
+  const { session } = await ana.create('Ana');
+  await ben.join(session.code, 'Ben');
+
+  for (const rounds of [5, 10, 15, 20] as const) {
+    ana.send({ type: 'choose-rounds', rounds });
+    expect((await ben.session()).phase).toEqual({ name: 'lobby', rounds });
+  }
+
+  ben.send({ type: 'choose-rounds', rounds: 5 });
+  expect((await ben.next('error')).code).toBe('not-host');
+  const cai = await server.connect();
+  expect((await cai.join(session.code, 'Cai')).session.phase).toEqual({ name: 'lobby', rounds: 20 });
 });
 
 test('when the Host leaves the Lobby, the longest-present Player can start', async () => {
