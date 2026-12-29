@@ -78,6 +78,7 @@ test('ten Players with ten different colours fill a Session, until one leaves', 
 test.each([
   ['', 'name-missing'],
   [' \u200b\t ', 'name-missing'],
+  ['\u3164', 'name-missing'],
   ['seventeen letters', 'name-too-long'],
 ])('the name %j is refused with %s', async (name, code) => {
   const ana = await server.connect();
@@ -88,7 +89,7 @@ test.each([
 test('a name is taken if it looks the same as one in the Session', async () => {
   const [ana, ben] = [await server.connect(), await server.connect()];
   const { session } = await ana.create('Ana  Banana');
-  for (const name of ['Ana Banana', ' ana banana ', 'Ana\u200b Banana']) {
+  for (const name of ['Ana Banana', ' ana banana ', 'Ana\u200b Banana', 'Ana \u200b Banana']) {
     ben.send({ type: 'join', code: session.code, name });
     expect((await ben.next('error')).code).toBe('name-taken');
   }

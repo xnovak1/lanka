@@ -4,8 +4,9 @@ import { MAX_NAME_LENGTH, type ErrorCode } from '../shared/protocol.ts';
 export function cleanName(name: string): string {
   return name
     .normalize('NFKC')
-    .replace(/\s+/gu, ' ')
-    .replace(/\p{C}/gu, '')
+    .replace(/\s/gu, ' ')
+    .replace(/[\p{C}\p{Default_Ignorable_Code_Point}]/gu, '')
+    .replace(/ +/g, ' ')
     .trim();
 }
 
