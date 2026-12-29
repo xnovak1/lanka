@@ -33,12 +33,23 @@ function turn(box: Box, rotation: Rotation, width: number, height: number): Box 
   }
 }
 
+/**
+ * Whether something deadly or solid could get into a Safe Zone from outside, and trap Players at the
+ * start or block the finish. Helpers may reach in, because they do neither.
+ */
+function reachesSafeZone({ safeZones }: GameMap, placement: Placement): boolean {
+  const { category, reach = [] } = definitionOf(placement);
+  if (category !== 'trap' && category !== 'platform') return false;
+  return reach.some((box) => safeZones.some((zone) => boxesOverlap(onMap(placement, box), zone)));
+}
+
 /** Whether an Item may be placed here: inside the Map, on free cells, and outside the Safe Zones. */
 export function canPlace(map: GameMap, items: readonly PlacedItem[], placement: Placement): boolean {
   const cells = footprint(placement);
   const isBlocked = (box: Box) => boxesOverlap(cells, box);
   if (!contains({ x: 0, y: 0, width: map.width, height: map.height }, cells)) return false;
   if (map.terrain.some(isBlocked) || map.safeZones.some(isBlocked)) return false;
+  if (reachesSafeZone(map, placement)) return false;
   // Bombs go over other Items, because they are meant to remove them.
   return definitionOf(placement).category === 'bomb' || !items.some((item) => isBlocked(footprint(item)));
 }
