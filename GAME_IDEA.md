@@ -1,5 +1,7 @@
 # Game Idea
 
+> These are the original notes. Later decisions replace parts of them: see `GLOSSARY.md`, `docs/adr/` and the first-version spec in the GitHub issues.
+
 Working title: **Chain Reaction** (placeholder)
 
 A 2D multiplayer platformer that runs in the browser, for up to about 10 players. Everyone races to the end of the level, and between rounds players build traps to stop each other. Inspired by Ultimate Chicken Horse, with its own twist: **traps combine with each other**.

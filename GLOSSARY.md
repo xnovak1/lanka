@@ -1,0 +1,90 @@
+# Lanka
+
+A browser party platformer in which up to 10 friends race across a shared map that they fill with traps between runs.
+
+## Language
+
+### Playing together
+
+**Session**:
+A gathering of players under one join code. It outlives a single **Match**.
+_Avoid_: Room, game, server
+
+**Host**:
+The **Player** who controls the settings and start of a **Session**.
+_Avoid_: Owner, admin
+
+**Player**:
+A named participant in a **Session**.
+_Avoid_: User, client
+
+**Lobby**:
+The state of a **Session** when no **Match** is being played.
+_Avoid_: Waiting room
+
+**Match**:
+A fixed number of **Rounds** that produces a winner, with a **Sudden Death** if first place is tied.
+_Avoid_: Game
+
+**Round**:
+One **Building Phase** followed by one **Run** and its scoring.
+_Avoid_: Turn, level
+
+**Building Phase**:
+The part of a **Round** in which every **Player** chooses and places one **Item**.
+_Avoid_: Edit phase, party box
+
+**Run**:
+The part of a **Round** in which **Players** race from start to finish with one life each.
+_Avoid_: Playing phase, race
+
+**Sudden Death**:
+One extra **Run**, without a **Building Phase**, between the **Players** tied for first.
+_Avoid_: Overtime, tiebreak
+
+### The map
+
+**Map**:
+The original level: its terrain, pit, start, finish and **Safe Zones**, without any **Items**.
+_Avoid_: Level, stage
+
+**Safe Zone**:
+An area around the start or finish where no **Item** may be placed.
+
+**Item**:
+Anything a **Player** can place during a **Building Phase**: a **Trap**, a **Helper**, a **Platform** or a **Bomb**.
+_Avoid_: Part, object, block
+
+**Offer**:
+The three random **Items** from which one **Player** picks in a **Building Phase**.
+_Avoid_: Hand, choices
+
+**Trap**:
+An **Item** that can kill.
+_Avoid_: Hazard
+
+**Helper**:
+An **Item** that changes how **Players** move but cannot kill.
+
+**Platform**:
+An **Item** that **Players** can stand on.
+
+**Bomb**:
+An **Item** that removes placed **Items** around it and then disappears.
+
+**Combo**:
+The new effect produced by particular **Items** placed side by side, whoever owns them.
+_Avoid_: Combination, combined trap, upgrade
+
+**Item Owner**:
+The **Player** who placed an **Item**.
+
+### Outcomes
+
+**Trap Kill**:
+A death caused by a **Trap** or **Combo** that belongs to someone other than the **Player** who died.
+_Avoid_: Frag
+
+**Place Bonus**:
+Extra points for being among the first three to finish a **Run**.
+_Avoid_: Time bonus
