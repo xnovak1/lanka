@@ -1,7 +1,9 @@
 import { block } from './definitions/block.ts';
 import { crumblingPlatform } from './definitions/crumblingPlatform.ts';
+import { fireplace } from './definitions/fireplace.ts';
 import { movingPlatform } from './definitions/movingPlatform.ts';
 import { plank } from './definitions/plank.ts';
+import { saw } from './definitions/saw.ts';
 import { spikes } from './definitions/spikes.ts';
 import type { ItemDefinition } from './Item.ts';
 
@@ -9,8 +11,10 @@ import type { ItemDefinition } from './Item.ts';
 export const ITEMS = {
   block,
   crumblingPlatform,
+  fireplace,
   movingPlatform,
   plank,
+  saw,
   spikes,
 } satisfies Record<string, ItemDefinition>;
 

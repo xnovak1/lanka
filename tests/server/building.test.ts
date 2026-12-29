@@ -148,6 +148,18 @@ describe('an Item that reaches one cell beyond both its sides', () => {
   });
 });
 
+test('the track of a saw cannot enter a Safe Zone, whichever way it leads', async () => {
+  const [ana] = await startBuilding(1, only('saw'));
+  // To the right, to the left, and down. The saw itself is on a free cell each time.
+  for (const [x, y, rotation] of [[6, 1, 0], [5, 1, 2], [10, 0, 1]] as const) {
+    ana!.player.send({ type: 'place', item: 'saw', x, y, rotation });
+    expect((await ana!.player.next('error')).code).toBe('cells-not-free');
+  }
+  // One cell further away, the track ends right beside the Safe Zone.
+  ana!.player.send({ type: 'place', item: 'saw', x: 5, y: 1, rotation: 0 });
+  await ana!.player.session(isRun);
+});
+
 test('Items that were not offered, or cannot be turned that way, are refused', async () => {
   const [ana] = await startBuilding(1, only('block', 'plank'));
   ana!.player.send({ type: 'place', item: 'spikes', x: 5, y: 2, rotation: 0 });
