@@ -19,6 +19,8 @@ export class Match {
   /** Stay on the Map from Round to Round. */
   #items: readonly PlacedItem[] = [];
   #round = 0;
+  /** Who was in the Session when the Round began. Whoever joins later waits for the next one. */
+  #inRound: readonly PlayerId[] = [];
   /** Whether nobody finished the Run before, so that a way through may have to be opened. */
   #needsBombs = false;
 
@@ -29,9 +31,10 @@ export class Match {
 
   startRound(): void {
     this.#round++;
+    this.#inRound = this.#session.players.map((player) => player.id);
     this.#session.enter(
       new BuildingPhase(this.#session, {
-        playerIds: this.#playerIds(),
+        playerIds: this.#inRound,
         view: this.#view(),
         offersBomb: this.#needsBombs,
         ended: (items) => {
@@ -43,8 +46,9 @@ export class Match {
   }
 
   #startRun(): void {
+    const present = this.#session.players.filter((player) => player.isConnected).map((player) => player.id);
     this.#enterRun({
-      playerIds: this.#playerIds(),
+      playerIds: this.#inRound.filter((id) => present.includes(id)),
       ended: (state) => this.#showScores(state),
     });
   }
@@ -98,14 +102,11 @@ export class Match {
 
   #showFinal(view: Extract<PhaseView, { name: 'final' }>): void {
     this.#session.enter(
-      new ResultsPhase(this.#session, view, FINAL_SECONDS, () =>
-        this.#session.enter(new LobbyPhase(this.#session, this.#rounds)),
-      ),
+      new ResultsPhase(this.#session, view, FINAL_SECONDS, () => {
+        this.#session.releasePlaces();
+        this.#session.enter(new LobbyPhase(this.#session, this.#rounds));
+      }),
     );
-  }
-
-  #playerIds(): PlayerId[] {
-    return this.#session.players.map((player) => player.id);
   }
 
   #view(): RoundView {

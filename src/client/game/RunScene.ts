@@ -156,8 +156,7 @@ export class RunScene extends Phaser.Scene {
       character.show(runner.body);
     }
     for (const [id, character] of this.#characters) {
-      // Who finished and then left is still part of the Run, but not here any more.
-      if (runners[id] && this.#session.players.some((player) => player.id === id)) continue;
+      if (runners[id]) continue;
       character.destroy();
       this.#characters.delete(id);
     }

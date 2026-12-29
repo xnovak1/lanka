@@ -1,6 +1,5 @@
 import { CODE_LENGTH, CODE_LETTERS } from '../shared/protocol.ts';
 import type { GameOptions } from './GameOptions.ts';
-import type { Player } from './Player.ts';
 import { Session } from './Session.ts';
 
 /** Every Session on this server, by code. They exist only in memory. */
@@ -16,7 +15,7 @@ export class Sessions {
     let code: string;
     do code = this.#randomCode();
     while (this.#byCode.has(code));
-    const session = new Session(code, this.#options);
+    const session = new Session(code, this.#options, () => this.#byCode.delete(code));
     this.#byCode.set(code, session);
     return session;
   }
@@ -25,9 +24,9 @@ export class Sessions {
     return this.#byCode.get(code.trim().toUpperCase());
   }
 
-  leave(session: Session, player: Player): void {
-    session.leave(player);
-    if (session.players.length === 0) this.#byCode.delete(session.code);
+  /** Ends every Session, because the server is stopping. */
+  end(): void {
+    for (const session of this.#byCode.values()) session.end();
   }
 
   #randomCode(): string {

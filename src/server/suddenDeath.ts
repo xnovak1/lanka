@@ -8,8 +8,7 @@ export function firstOf(standings: readonly Standing[], tookPart: (id: PlayerId)
 
 /** Whether nothing can change who wins any more. */
 export function isSuddenDeathOver(state: RunState): boolean {
-  const runners = Object.values(state.runners);
-  return isRunOver(state) || runners.length === 1 || runners.some(({ outcome }) => outcome?.type === 'finished');
+  return isRunOver(state) || Object.values(state.runners).some(({ outcome }) => outcome?.type === 'finished');
 }
 
 /** Puts everyone else with rank 1 behind the winners, but still before those with fewer points. */
@@ -24,7 +23,7 @@ export function rankWinnersFirst(standings: readonly Standing[], winners: readon
     .sort((a, b) => a.rank - b.rank);
 }
 
-/** The first to finish. If nobody has, everyone who took part and is still in the Session. */
+/** The first to finish. If nobody has, everyone who took part, even if they have disconnected. */
 export function suddenDeathWinners({ runners }: RunState): PlayerId[] {
   const all = Object.entries(runners);
   const finished = all.filter(([, { outcome }]) => outcome?.type === 'finished');

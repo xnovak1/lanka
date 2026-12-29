@@ -15,6 +15,10 @@ const SUDDEN_DEATH = {
   watching: 'First place is tied. Watch the tied Players.',
 } as const;
 
+/** For whoever joined during this Round, or was disconnected when its Run began. */
+const NOT_IN_ROUND = 'Watch the others. You play from the next Round.';
+const NOT_IN_LAST_ROUND = 'Watch the others. This is the last Round.';
+
 export interface Hud {
   readonly root: HTMLElement;
   update(session: SessionView): void;
@@ -44,6 +48,7 @@ export function createHud(playerId: PlayerId): Hud {
     tick();
   };
   let isSuddenDeath = false;
+  let isLastRound = false;
 
   return {
     root,
@@ -53,13 +58,15 @@ export function createHud(playerId: PlayerId): Hud {
       isSuddenDeath = phase.name === 'run' && phase.suddenDeath === true;
       if (phase.name === 'building') countDown(phase.msLeft);
       if (phase.name === 'run' || phase.name === 'building') {
+        isLastRound = phase.round === phase.rounds;
         round.textContent = isSuddenDeath ? 'Sudden Death' : `Round ${phase.round} of ${phase.rounds}`;
       } else countdown.textContent = outcome.textContent = '';
     },
     receive({ state }) {
       showSeconds(secondsLeft(state));
       const own = state.runners[playerId];
-      const hint = isSuddenDeath ? SUDDEN_DEATH[own ? 'running' : 'watching'] : '';
+      const absent = isLastRound ? NOT_IN_LAST_ROUND : NOT_IN_ROUND;
+      const hint = isSuddenDeath ? SUDDEN_DEATH[own ? 'running' : 'watching'] : own ? '' : absent;
       setText(outcome, own?.outcome ? OUTCOMES[own.outcome.type] : hint);
     },
     destroy: () => clearInterval(ticking),

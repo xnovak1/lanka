@@ -441,3 +441,23 @@ button:disabled {
   font-size: 0.85rem;
   font-weight: normal;
 }
+
+/* Covers the whole page, so that nobody goes on playing without a connection. */
+.reconnecting {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  background: rgb(35 41 70 / 45%);
+}
+
+.reconnecting .card {
+  text-align: center;
+}
+
+.reconnecting p {
+  margin-top: 0;
+  font-size: 1.25rem;
+  font-weight: bold;
+}

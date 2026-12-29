@@ -11,7 +11,7 @@ npm install
 npm run dev        # http://localhost:3000, restarts and reloads on changes
 ```
 
-Set `PORT` to use another port. To play with yourself, open the Session's link in a second window.
+Set `PORT` to use another port. To play with yourself, open the Session's link in a private window or another browser: a second tab of the same browser takes over your Player.
 
 ## Test
 
@@ -43,7 +43,8 @@ src/
 │   ├── scoring.ts          # what a Run is worth
 │   └── phases/             # one file per phase of a Session
 └── client/
-    ├── main.ts             # picks the screen for the current phase
+    ├── main.ts             # picks the screen for the current phase, and reconnects
+    ├── savedPlace.ts       # remembers the secret token that leads back to a Session
     ├── screens/            # HTML screens, and the one that holds the game
     ├── netcode/            # predicts the own Player, and replays the others smoothly
     └── game/               # Phaser scenes and drawing, with one file per Item in items/
@@ -55,6 +56,7 @@ tests/
 ```
 
 - **New message:** add it to `protocol.ts`; a message from the browser also needs a parser in `parseClientMessage.ts`.
+- **Disconnecting:** during a Match a Player keeps their place, marked `away`, until the Lobby. A phase handles this in `playerLeft` and `playerReturned`. The token of a Player goes to themselves only, never into a view or a log.
 - **New phase:** add its view to `PhaseView`, a file in `server/phases/`, its place in `Match.ts`, and its screen to `screenFor` in `client/main.ts`.
 - **New Item:** describe it in `shared/items/definitions/` and list it in `catalogue.ts`, then draw it in `client/game/items/` and list it in `drawings.ts`. The Building Phase, placing and scoring need no change.
 - **New Combo:** describe it in `shared/items/combos/` and list it in the `catalogue.ts` there, then draw it in `client/game/items/` and list it in `comboDrawings.ts`. Finding its parts, the preview and sharing the points need no change.

@@ -1,8 +1,18 @@
-import type { ClientMessage, PhaseView, PlayerId, ServerMessage, SessionView } from '../shared/protocol.ts';
-import { CONNECTION_FAILED, CONNECTION_LOST, ERROR_MESSAGES, SERVER_CLOSING } from './messages.ts';
+import type { ClientMessage, ErrorCode, PhaseView, PlayerId, ServerMessage, SessionView } from '../shared/protocol.ts';
+import {
+  CONNECTION_FAILED,
+  ERROR_MESSAGES,
+  RECONNECTING,
+  REPLACED,
+  RETURNING,
+  SERVER_CLOSING,
+  SESSION_GONE,
+} from './messages.ts';
+import { forgetPlace, isSameCode, savedPlace, savePlace, type Place } from './savedPlace.ts';
 import { gameScreen } from './screens/gameScreen.ts';
 import { homeScreen, type HomeScreen } from './screens/homeScreen.ts';
 import { lobbyScreen } from './screens/lobbyScreen.ts';
+import { reconnecting } from './screens/reconnecting.ts';
 import type { Screen, ScreenFactory } from './screens/Screen.ts';
 import { ServerConnection } from './ServerConnection.ts';
 import { linkedCode, sessionLink } from './sessionLink.ts';
@@ -16,18 +26,51 @@ const screenFor: Record<PhaseView['name'], ScreenFactory> = {
   final: gameScreen,
 };
 
+/** How long to wait before each attempt to reconnect. The last one repeats. */
+const RETRY_MS = [500, 1000, 2000, 4000];
+
 const app = document.querySelector<HTMLElement>('#app')!;
 let connection: ServerConnection | undefined;
+/** Shown while the Player is in no Session, and not on the way back to one. */
 let home: HomeScreen | undefined;
 let current: { factory: ScreenFactory; screen: Screen } | undefined;
 let playerId: PlayerId = '';
-let serverIsClosing = false;
+/** The way back to the Session this page is in, or is trying to return to. */
+let place: Place | undefined;
+/** Set while there is no connection to the Session, or no answer from it yet. */
+let returning: { overlay: HTMLElement; attempts: number; timer?: ReturnType<typeof setTimeout> } | undefined;
 
 function showHome(message = ''): void {
+  stopReturning();
+  closeScreen();
+  connection?.close();
+  connection = undefined;
+  home = homeScreen({ code: linkedCode(), message, enter });
+  app.replaceChildren(home.root);
+}
+
+function closeScreen(): void {
   current?.screen.destroy?.();
   current = undefined;
-  home = homeScreen({ code: linkedCode(), message, enter: send });
-  app.replaceChildren(home.root);
+}
+
+/** For a Session that is gone for good: neither the link nor the token leads anywhere any more. */
+function leaveForGood(message: string): void {
+  if (place) forgetPlace(place);
+  history.replaceState(null, '', location.pathname);
+  showHome(message);
+}
+
+/** Whoever types the name and code of a place that this browser has gets it back. */
+function enter(message: ClientMessage): void {
+  const saved = savedPlace();
+  const isReturn =
+    message.type === 'join' &&
+    saved !== undefined &&
+    isSameCode(message.code, saved.code) &&
+    message.name.trim().toLowerCase() === saved.name.toLowerCase();
+  place = isReturn ? saved : undefined;
+  connect().send(place ? { type: 'rejoin', code: place.code, token: place.token } : message);
 }
 
 function showSession(session: SessionView): void {
@@ -36,53 +79,97 @@ function showSession(session: SessionView): void {
     current.screen.update(session);
     return;
   }
-  current?.screen.destroy?.();
+  closeScreen();
   home = undefined;
+  // The screen may outlive the connection. What the Player does meanwhile is lost.
+  const send = (message: ClientMessage) => connection?.send(message);
   const screen = factory({ playerId, session, send });
   current = { factory, screen };
   app.replaceChildren(screen.root);
 }
 
-function send(message: ClientMessage): void {
-  connection ??= new ServerConnection({ message: receive, closed: connectionClosed });
-  connection.send(message);
+function connect(): ServerConnection {
+  return (connection ??= new ServerConnection({ message: receive, closed: connectionClosed }));
 }
 
 function receive(message: ServerMessage): void {
   switch (message.type) {
     case 'joined':
-      playerId = message.playerId;
-      // Reloading the page then offers to join the same Session again.
-      history.replaceState(null, '', sessionLink(message.session.code));
-      showSession(message.session);
+      entered(message);
       break;
     case 'session':
       showSession(message.session);
       break;
     case 'error':
-      if (home) home.fail(ERROR_MESSAGES[message.code]);
-      else current?.screen.message?.(message);
+      refused(message.code);
       break;
     case 'closing':
-      serverIsClosing = true;
+      leaveForGood(SERVER_CLOSING);
+      break;
+    case 'replaced':
+      showHome(REPLACED);
       break;
     default:
       current?.screen.message?.(message);
   }
 }
 
-function connectionClosed(): void {
-  connection = undefined;
-  if (serverIsClosing) {
-    // The code in the address no longer leads anywhere.
-    history.replaceState(null, '', location.pathname);
-    showHome(SERVER_CLOSING);
-  } else if (home) {
-    home.fail(CONNECTION_FAILED);
-  } else {
-    showHome(CONNECTION_LOST);
-  }
-  serverIsClosing = false;
+function entered({ session, token, playerId: id }: Extract<ServerMessage, { type: 'joined' }>): void {
+  playerId = id;
+  place = { code: session.code, token, name: session.players.find((player) => player.id === id)!.name };
+  savePlace(place);
+  // Reloading the page then leads back to the same Session.
+  history.replaceState(null, '', sessionLink(session.code));
+  stopReturning();
+  // Much may have happened while the connection was lost, so nothing on the old screen can be trusted.
+  closeScreen();
+  showSession(session);
 }
 
-showHome();
+function refused(code: ErrorCode): void {
+  if (!home && !returning) current?.screen.message?.({ type: 'error', code });
+  // Without a place, the Player typed a wrong code.
+  else if (place && code === 'session-not-found') leaveForGood(SESSION_GONE);
+  else {
+    if (place && code === 'token-unknown') forgetPlace(place);
+    if (home) home.fail(ERROR_MESSAGES[code]);
+    else showHome(ERROR_MESSAGES[code]);
+  }
+}
+
+function connectionClosed(): void {
+  connection = undefined;
+  if (home) return home.fail(CONNECTION_FAILED);
+  if (!returning) startReturning(RECONNECTING);
+  const { attempts } = returning!;
+  const wait = navigator.onLine ? RETRY_MS[attempts] : undefined;
+  returning!.timer = setTimeout(tryToReturn, wait ?? RETRY_MS.at(-1));
+}
+
+function startReturning(message: string): void {
+  returning = { overlay: reconnecting(message, () => showHome()), attempts: 0 };
+  document.body.append(returning.overlay);
+}
+
+function tryToReturn(): void {
+  if (!returning || !place || connection) return;
+  clearTimeout(returning.timer);
+  returning.attempts++;
+  connect().send({ type: 'rejoin', code: place.code, token: place.token });
+}
+
+function stopReturning(): void {
+  clearTimeout(returning?.timer);
+  returning?.overlay.remove();
+  returning = undefined;
+}
+
+window.addEventListener('online', tryToReturn);
+
+place = savedPlace();
+if (place && isSameCode(place.code, linkedCode())) {
+  startReturning(RETURNING);
+  tryToReturn();
+} else {
+  showHome();
+}

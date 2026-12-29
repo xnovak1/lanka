@@ -84,9 +84,9 @@ test('a Run ends as soon as the last Player still running leaves', async () => {
   while (!run.outcome(0)) await run.play(2, ['right']);
   const [ana, ben] = run.players;
   ben!.disconnect();
-  await ana!.session(({ players }) => players.length === 1);
+  await ana!.session(({ players }) => players[1]!.away === true);
   run.server.clock.advance(100);
-  expect((await phase(ana!, 'scores')).scores).toMatchObject([{ gained: 150 }]);
+  expect((await phase(ana!, 'scores')).scores).toMatchObject([{ gained: 150 }, { gained: 0 }]);
 });
 
 test('points are shown for 5 seconds, then everyone runs again from the start', async () => {

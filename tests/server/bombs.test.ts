@@ -161,7 +161,7 @@ test('a Player who finishes and then leaves has still finished', async () => {
   const isFinished = ({ outcome }: Runner) => outcome?.type === 'finished';
   await ana!.next('run', ({ state }) => Object.values(state.runners).some(isFinished));
   ana!.disconnect();
-  await others[0]!.session(({ players, phase }) => players.length === 9 && phase.name === 'run');
+  await others[0]!.session(({ players, phase }) => players[0]!.away === true && phase.name === 'run');
 
   server.clock.advance(30_000);
   for (const player of others) await player.session(({ phase }) => phase.name === 'scores');
