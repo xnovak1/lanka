@@ -1,7 +1,9 @@
 import { block } from './definitions/block.ts';
 import { fan } from './definitions/fan.ts';
+import { fireplace } from './definitions/fireplace.ts';
 import { ice } from './definitions/ice.ts';
 import { plank } from './definitions/plank.ts';
+import { saw } from './definitions/saw.ts';
 import { spikes } from './definitions/spikes.ts';
 import { spring } from './definitions/spring.ts';
 import type { ItemDefinition } from './Item.ts';
@@ -10,8 +12,10 @@ import type { ItemDefinition } from './Item.ts';
 export const ITEMS = {
   block,
   fan,
+  fireplace,
   ice,
   plank,
+  saw,
   spikes,
   spring,
 } satisfies Record<string, ItemDefinition>;
