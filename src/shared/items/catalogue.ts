@@ -1,4 +1,5 @@
 import { block } from './definitions/block.ts';
+import { bomb } from './definitions/bomb.ts';
 import { fireplace } from './definitions/fireplace.ts';
 import { plank } from './definitions/plank.ts';
 import { saw } from './definitions/saw.ts';
@@ -8,6 +9,7 @@ import type { ItemDefinition } from './Item.ts';
 /** Every type of Item, in alphabetical order. Each also needs a drawing in `client/game/items/drawings.ts`. */
 export const ITEMS = {
   block,
+  bomb,
   fireplace,
   plank,
   saw,

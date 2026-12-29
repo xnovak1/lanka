@@ -14,7 +14,7 @@ interface Fixtures {
 
 export const test = base.extend<Fixtures>({
   server: async ({}, use) => {
-    const server = await TestServer.start({ clock: realClock, servePage: servePage(page) });
+    const server = await TestServer.start({ clock: realClock, servePage: servePage(page), offerFor: () => ['plank', 'block', 'spikes'] });
     await use(server);
     await server.stop();
   },

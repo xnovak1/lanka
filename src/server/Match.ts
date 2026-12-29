@@ -1,3 +1,4 @@
+import { explodeBombs } from '../shared/items/bombs.ts';
 import type { PlacedItem } from '../shared/items/Item.ts';
 import type { PhaseView, PlayerId, RoundCount, RoundView, Standing } from '../shared/protocol.ts';
 import type { RunState } from '../shared/simulation/run.ts';
@@ -18,6 +19,8 @@ export class Match {
   /** Stay on the Map from Round to Round. */
   #items: readonly PlacedItem[] = [];
   #round = 0;
+  /** Whether nobody finished the Run before, so that a way through may have to be opened. */
+  #needsBombs = false;
 
   constructor(session: Session, rounds: RoundCount) {
     this.#session = session;
@@ -30,8 +33,9 @@ export class Match {
       new BuildingPhase(this.#session, {
         playerIds: this.#playerIds(),
         view: this.#view(),
+        offersBomb: this.#needsBombs,
         ended: (items) => {
-          this.#items = items;
+          this.#items = explodeBombs(items);
           this.#startRun();
         },
       }),
@@ -69,6 +73,7 @@ export class Match {
 
   #showScores(state: RunState): void {
     const results = scoreRun(state);
+    this.#needsBombs = [...results.values()].every(({ place }) => place === undefined);
     for (const [id, { gained }] of results) this.#points.set(id, (this.#points.get(id) ?? 0) + gained);
     const scores = this.#standings().map((standing) => ({
       ...standing,
