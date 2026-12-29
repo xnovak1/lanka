@@ -1,4 +1,4 @@
-import type { RoundCount } from '../../src/shared/protocol.ts';
+import type { PhaseView, RoundCount } from '../../src/shared/protocol.ts';
 import type { GameMap } from '../../src/shared/simulation/GameMap.ts';
 import type { Button } from '../../src/shared/simulation/buttons.ts';
 import type { Body } from '../../src/shared/simulation/movement.ts';
@@ -17,6 +17,8 @@ export class TestRun {
   readonly ids: readonly string[];
   readonly code: string;
   state!: RunState;
+  /** The Run being played, as everyone sees it. */
+  phase!: Extract<PhaseView, { name: 'run' }>;
   /** How long ago the Run ended, if that was before the time a test asked for. */
   #endedAgo = 0;
 
@@ -61,7 +63,10 @@ export class TestRun {
   }
 
   async #began(): Promise<void> {
-    for (const player of this.players) await player.session(({ phase }) => phase.name === 'run');
+    for (const player of this.players) {
+      const { phase } = await player.session((session) => session.phase.name === 'run');
+      if (phase.name === 'run') this.phase = phase;
+    }
     this.state = { step: 0, runners: {} };
     await this.wait(STEPS_PER_BROADCAST);
   }
@@ -81,10 +86,16 @@ export class TestRun {
     for (const player of this.players) await player.settled();
     this.server.clock.advance((steps * 1000) / STEPS_PER_SECOND);
     for (const player of this.players) {
-      this.state = (await player.next('run', ({ state }) => state.step === end || isRunOver(state))).state;
+      this.state = (await player.next('run', ({ state }) => state.step === end || this.#isOver(state))).state;
     }
     this.#endedAgo = ((end - this.state.step) * 1000) / STEPS_PER_SECOND;
     return this.body();
+  }
+
+  /** Sudden Death is over as soon as somebody finishes. */
+  #isOver(state: RunState): boolean {
+    const hasFinisher = Object.values(state.runners).some(({ outcome }) => outcome?.type === 'finished');
+    return isRunOver(state) || (this.phase.suddenDeath === true && hasFinisher);
   }
 
   /** How the Run has ended for a Player, or undefined if it hasn't. */

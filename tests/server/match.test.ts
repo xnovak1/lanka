@@ -156,16 +156,3 @@ test('a whole Match leads to final standings, then back to the same Lobby to pla
   expect(round).toBe(1);
   expect(scores.map(({ points }) => points)).toEqual([150, 0, 0]);
 });
-
-test('Players with equally many points share the win', async () => {
-  run = await TestRun.start({ map: DROP, players: 4, rounds: 5 });
-  const [ana] = run.players;
-  for (let round = 1; round <= 5; round++) {
-    await run.play(240, [], [], ['left'], ['left']);
-    await phase(ana!, 'scores');
-    if (round < 5) await run.next();
-  }
-  run.server.clock.advance(5000);
-  const { standings } = await phase(ana!, 'final');
-  expect(standings.filter(({ rank }) => rank === 1).map(({ player }) => player.name)).toEqual(['Player 1', 'Player 2']);
-});

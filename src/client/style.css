@@ -365,3 +365,8 @@ button:disabled {
   margin: 0;
   text-align: center;
 }
+
+.scores .decided {
+  margin-top: 0.5rem;
+  text-align: left;
+}

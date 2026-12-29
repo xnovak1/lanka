@@ -15,6 +15,7 @@ export function scoreBoard(phase: ResultsView, playerId: PlayerId): HTMLElement 
     'section',
     { className: 'card scores' },
     element('h1', {}, isFinal ? winnersOf(phase.standings) : `Round ${phase.round} of ${phase.rounds}`),
+    ...(isFinal && phase.suddenDeath ? [element('p', { className: 'decided' }, decision(phase.standings))] : []),
     element(
       'table',
       {},
@@ -51,13 +52,26 @@ function ordinal(place: number): string {
   return `${place}${['st', 'nd', 'rd'][place - 1] ?? 'th'}`;
 }
 
+function firstOf<S extends Standing>(standings: readonly S[]): S[] {
+  return standings.filter(({ rank }) => rank === 1);
+}
+
+/** Explains why Players with equally many points have different ranks, or still share the first. */
+function decision(standings: readonly Standing[]): string {
+  return firstOf(standings).length === 1
+    ? 'First place was tied, and Sudden Death decided it.'
+    : 'First place was tied, and stayed tied after Sudden Death.';
+}
+
 function winnersOf(standings: readonly Standing[]): string {
-  const names = standings.filter(({ rank }) => rank === 1).map(({ player }) => player.name);
+  const names = firstOf(standings).map(({ player }) => player.name);
   if (names.length === 1) return `${names[0]} wins!`;
   return `${names.slice(0, -1).join(', ')} and ${names.at(-1)} share the win!`;
 }
 
 function footer(phase: ResultsView): string {
   if (phase.name === 'final') return 'Everyone returns to the Lobby in a moment.';
-  return phase.round < phase.rounds ? 'The next Round starts in a moment.' : 'That was the last Round.';
+  if (phase.round < phase.rounds) return 'The next Round starts in a moment.';
+  if (firstOf(phase.scores).length > 1) return 'First place is tied. Sudden Death starts in a moment.';
+  return 'That was the last Round.';
 }
