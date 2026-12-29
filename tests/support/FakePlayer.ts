@@ -41,6 +41,14 @@ export class FakePlayer {
     this.#socket.send(data);
   }
 
+  /** Waits until the server has handled everything sent so far. */
+  settled(): Promise<void> {
+    return new Promise((resolve) => {
+      this.#socket.once('pong', () => resolve());
+      this.#socket.ping();
+    });
+  }
+
   /** The next unread message of this type that matches. Earlier messages are skipped for good. */
   async next<T extends ServerMessage['type']>(
     type: T,

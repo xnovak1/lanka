@@ -2,6 +2,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from 'node:net';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { WEBSOCKET_PATH } from '../shared/protocol.ts';
+import { FIRST_MAP } from '../shared/simulation/firstMap.ts';
 import { realClock } from './Clock.ts';
 import { Connection } from './Connection.ts';
 import type { GameOptions } from './GameOptions.ts';
@@ -29,8 +30,15 @@ export interface RunningServer {
 
 /** Starts the one HTTP server that carries the page, the health check and the WebSocket. */
 export async function startServer(options: Partial<ServerOptions> = {}): Promise<RunningServer> {
-  const { port = 3000, host, servePage = notFound, clock = realClock, random = Math.random } = options;
-  const sessions = new Sessions({ clock, random });
+  const {
+    port = 3000,
+    host,
+    servePage = notFound,
+    clock = realClock,
+    random = Math.random,
+    map = FIRST_MAP,
+  } = options;
+  const sessions = new Sessions({ clock, random, map });
   const connections = new Set<Connection>();
 
   const http = createServer((request, response) => {

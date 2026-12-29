@@ -1,4 +1,5 @@
 import type { ClientMessage } from '../shared/protocol.ts';
+import { BUTTONS, type Button } from '../shared/simulation/buttons.ts';
 
 type Fields = Record<string, unknown>;
 type Parsers = {
@@ -11,7 +12,19 @@ const parsers: Parsers = {
   join: ({ code, name }) =>
     typeof code === 'string' && typeof name === 'string' ? { type: 'join', code, name } : undefined,
   start: () => ({ type: 'start' }),
+  input: ({ step, held }) =>
+    Number.isSafeInteger(step) && (step as number) > 0 && isButtons(held)
+      ? { type: 'input', step: step as number, held }
+      : undefined,
 };
+
+function isButtons(value: unknown): value is Button[] {
+  return (
+    Array.isArray(value) &&
+    value.length <= BUTTONS.length &&
+    value.every((button) => (BUTTONS as readonly unknown[]).includes(button))
+  );
+}
 
 /** Turns untrusted text into a message, or `undefined` if it isn't exactly right. */
 export function parseClientMessage(text: string): ClientMessage | undefined {

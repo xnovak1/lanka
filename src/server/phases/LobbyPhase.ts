@@ -21,6 +21,6 @@ export class LobbyPhase implements Phase {
       player.send({ type: 'error', code: 'not-host' });
       return;
     }
-    this.#session.enter(new RunPhase());
+    this.#session.enter(new RunPhase(this.#session));
   }
 }

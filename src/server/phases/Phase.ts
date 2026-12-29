@@ -13,6 +13,8 @@ export interface Phase {
   view(): PhaseView;
   /** Handles a message, ignoring any that don't suit this phase. */
   handle(player: Player, message: PhaseMessage): void;
+  /** A Player has left the Session. */
+  playerLeft?(player: Player): void;
   /** Called when the Session moves on or ends. Cancel timers here. */
   stop?(): void;
 }

@@ -20,6 +20,9 @@ export const gameScreen: ScreenFactory = (context) => {
       session = current;
       game?.update(current);
     },
+    message(message) {
+      if (message.type === 'run') game?.receive(message);
+    },
     destroy() {
       destroyed = true;
       game?.destroy();
