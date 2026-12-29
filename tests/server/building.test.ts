@@ -1,6 +1,7 @@
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, describe, expect, test } from 'vitest';
 import type { ServerOptions } from '../../src/server/startServer.ts';
-import type { ItemType } from '../../src/shared/items/catalogue.ts';
+import { ITEMS, type ItemType } from '../../src/shared/items/catalogue.ts';
+import type { ItemDefinition } from '../../src/shared/items/Item.ts';
 import type { PhaseView, SessionView } from '../../src/shared/protocol.ts';
 import { drawnMap } from '../../src/shared/simulation/GameMap.ts';
 import type { FakePlayer } from '../support/FakePlayer.ts';
@@ -117,6 +118,34 @@ test('every cell of an Item has to be outside the Safe Zones, however it is turn
   expect((await ana!.player.next('error')).code).toBe('cells-not-free');
   ana!.player.send({ type: 'place', item: 'plank', x: 8, y: 1, rotation: 1 });
   await ana!.player.session(isRun);
+});
+
+describe('an Item that reaches one cell beyond both its sides', () => {
+  const { category } = ITEMS.spikes;
+  const reachAs = (category: ItemDefinition['category']) =>
+    Object.assign(ITEMS.spikes, { category, reach: [{ x: -1, y: 0, width: 3, height: 1 }] });
+  afterEach(() => {
+    Object.assign(ITEMS.spikes, { category, reach: undefined });
+  });
+
+  test.each(['trap', 'platform'] as const)('cannot reach into a Safe Zone as a %s', async (kind) => {
+    reachAs(kind);
+    const [ana] = await startBuilding(1, only('spikes'));
+    for (const x of [3, 8]) {
+      ana!.player.send({ type: 'place', item: 'spikes', x, y: 2, rotation: 0 });
+      expect((await ana!.player.next('error')).code).toBe('cells-not-free');
+    }
+    // Right beside the Safe Zone, once it reaches up and down instead.
+    ana!.player.send({ type: 'place', item: 'spikes', x: 3, y: 2, rotation: 1 });
+    await ana!.player.session(isRun);
+  });
+
+  test('can reach into a Safe Zone as a Helper', async () => {
+    reachAs('helper');
+    const [ana] = await startBuilding(1, only('spikes'));
+    ana!.player.send({ type: 'place', item: 'spikes', x: 3, y: 2, rotation: 0 });
+    await ana!.player.session(isRun);
+  });
 });
 
 test('Items that were not offered, or cannot be turned that way, are refused', async () => {
