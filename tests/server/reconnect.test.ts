@@ -559,9 +559,60 @@ test.each<['lobby' | 'building' | 'run']>([['lobby'], ['building'], ['run']])(
   },
 );
 
-test.each<['scores' | 'run' | 'final']>([['scores'], ['run'], ['final']])(
-  'when everyone leaves after the last Run, in "%s", the Match still ends, and the Session a few minutes later',
-  async (phase) => {
+test('a Match waits while everyone is away, and goes on with their Items and points', async () => {
+  const friends = await gather('Ana', 'Ben');
+  const [ana, ben] = friends;
+  await start(friends);
+  await playRound(friends, 'left', 'right');
+  await drop(ana!, ben!);
+  await dropLast(ben!);
+  // Enough for several Rounds.
+  server.clock.advance(150 * SECOND);
+
+  const returned = await comeBack(ben!);
+  expect(pointsOf(returned.phase)).toEqual({ Ana: 0, Ben: 150 });
+  expect((await seen(ben!, 'building')).phase.round).toBe(2);
+  expect((await ben!.player.next('offer')).items).toHaveLength(3);
+  await comeBack(ana!);
+  expect((await ana!.player.next('offer')).items).toHaveLength(3);
+
+  // Again, but in the Building Phase.
+  ben!.player.send({ type: 'place', item: 'block', x: 8, y: 0, rotation: 0 });
+  await seen(ana!, 'building');
+  await drop(ben!, ana!);
+  await dropLast(ana!);
+  server.clock.advance(150 * SECOND);
+  expect((await comeBack(ben!)).phase).toMatchObject({ name: 'building', round: 2 });
+  expect((await seen(ben!, 'run')).phase).toMatchObject({ round: 2, items: [{ type: 'block' }] });
+  expect((await runners(ben!))[ben!.id]!.outcome).toBeUndefined();
+
+  // And in the Run, which nobody survives.
+  await dropLast(ben!);
+  server.clock.advance(150 * SECOND);
+  expect((await comeBack(ben!)).phase).toMatchObject({ name: 'run', round: 2 });
+  expect(pointsOf((await seen(ben!, 'scores')).phase)).toEqual({ Ana: 0, Ben: 150 });
+  server.clock.advance(5 * SECOND);
+  expect((await seen(ben!, 'building')).phase.round).toBe(3);
+});
+
+test('a Match that waits for anyone goes on with someone new, too', async () => {
+  const [ana] = await gather('Ana');
+  await start([ana!]);
+  await playRound([ana!], 'left');
+  await dropLast(ana!);
+  server.clock.advance(60 * SECOND);
+  const late = await enter('Late');
+  expect((await seen(late, 'building')).phase.round).toBe(2);
+  expect((await late.player.next('offer')).items).toHaveLength(3);
+});
+
+test.each<['scores' | 'run' | 'final', 'run' | 'final' | 'lobby']>([
+  ['scores', 'run'],
+  ['run', 'final'],
+  ['final', 'lobby'],
+])(
+  'when everyone leaves after the last Run, in "%s", the Match goes on to "%s" for whoever returns',
+  async (phase, next) => {
     const friends = await gather('Ana', 'Ben');
     const [ana, ben] = friends;
     // A tie leads to Sudden Death, which is the "run" here.
@@ -573,9 +624,11 @@ test.each<['scores' | 'run' | 'final']>([['scores'], ['run'], ['final']])(
     await drop(ana!, ben!);
     await dropLast(ben!);
     server.clock.advance(60 * SECOND);
-    const session = await comeBack(ben!);
-    expect(session.phase.name).toBe('lobby');
-    expect(session).toMatchObject({ hostId: ben!.id, players: [{ name: 'Ben' }] });
+    expect((await comeBack(ben!)).phase.name).toBe(phase);
+    const session = await seen(ben!, next);
+    expect(session.hostId).toBe(ben!.id);
+    // Only the Lobby has nobody who is away.
+    expect(session.players.map(({ name }) => name)).toEqual(next === 'lobby' ? ['Ben'] : ['Ana', 'Ben']);
 
     await dropLast(ben!);
     server.clock.advance(FEW_MINUTES);

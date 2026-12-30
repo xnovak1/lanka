@@ -37,10 +37,11 @@ export class Match {
         playerIds: this.#inRound,
         view: this.#view(),
         offersBomb: this.#needsBombs,
-        ended: (items) => {
-          this.#items = explodeBombs(items);
-          this.#startRun();
-        },
+        ended: (items) =>
+          this.#session.moveOn(() => {
+            this.#items = explodeBombs(items);
+            this.#startRun();
+          }),
       }),
     );
   }
@@ -70,9 +71,15 @@ export class Match {
   }
 
   /** Every Run of the Match starts here, so that Sudden Death has the same Map and Items as the others. */
-  #enterRun({ suddenDeath, ...options }: Omit<RunOptions, 'view'> & { suddenDeath?: true }): void {
+  #enterRun({ suddenDeath, ended, ...options }: Omit<RunOptions, 'view'> & { suddenDeath?: true }): void {
     const view = { name: 'run' as const, ...this.#view(), ...(suddenDeath && { suddenDeath }) };
-    this.#session.enter(new RunPhase(this.#session, { ...options, view }));
+    this.#session.enter(
+      new RunPhase(this.#session, {
+        ...options,
+        view,
+        ended: (state) => this.#session.moveOn(() => ended(state)),
+      }),
+    );
   }
 
   #showScores(state: RunState): void {
@@ -88,7 +95,7 @@ export class Match {
         this.#session,
         { name: 'scores', ...this.#view(), scores },
         SCORES_SECONDS,
-        () => (this.#round < this.#rounds ? this.startRound() : this.#endMatch()),
+        () => this.#session.moveOn(() => (this.#round < this.#rounds ? this.startRound() : this.#endMatch())),
       ),
     );
   }
@@ -102,10 +109,12 @@ export class Match {
 
   #showFinal(view: Extract<PhaseView, { name: 'final' }>): void {
     this.#session.enter(
-      new ResultsPhase(this.#session, view, FINAL_SECONDS, () => {
-        this.#session.releasePlaces();
-        this.#session.enter(new LobbyPhase(this.#session, this.#rounds));
-      }),
+      new ResultsPhase(this.#session, view, FINAL_SECONDS, () =>
+        this.#session.moveOn(() => {
+          this.#session.releasePlaces();
+          this.#session.enter(new LobbyPhase(this.#session, this.#rounds));
+        }),
+      ),
     );
   }
 
