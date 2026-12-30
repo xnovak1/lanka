@@ -1,4 +1,6 @@
 import type { ClientMessage, ErrorCode, PhaseView, PlayerId, ServerMessage, SessionView } from '../shared/protocol.ts';
+import { cleanName, isSameName } from '../shared/playerName.ts';
+import { cleanCode } from '../shared/sessionCode.ts';
 import {
   CONNECTION_FAILED,
   ERROR_MESSAGES,
@@ -8,7 +10,7 @@ import {
   SERVER_CLOSING,
   SESSION_GONE,
 } from './messages.ts';
-import { forgetPlace, isSameCode, savedPlace, savePlace, type Place } from './savedPlace.ts';
+import { forgetPlace, savedPlace, savePlace, type Place } from './savedPlace.ts';
 import { homeScreen, type HomeScreen } from './screens/homeScreen.ts';
 import { lobbyScreen } from './screens/lobbyScreen.ts';
 import { matchScreen } from './screens/matchScreen.ts';
@@ -68,8 +70,8 @@ function enter(message: ClientMessage): void {
   const isReturn =
     message.type === 'join' &&
     saved !== undefined &&
-    isSameCode(message.code, saved.code) &&
-    message.name.trim().toLowerCase() === saved.name.toLowerCase();
+    cleanCode(message.code) === saved.code &&
+    isSameName(cleanName(message.name), saved.name);
   if (isReturn) return returnTo(saved);
   place = undefined;
   connect().send(message);
@@ -176,7 +178,7 @@ window.addEventListener('online', tryToReturn);
 
 document.body.append(muteButton());
 place = savedPlace();
-if (place && isSameCode(place.code, linkedCode())) {
+if (place && place.code === cleanCode(linkedCode())) {
   startReturning(RETURNING);
   tryToReturn();
 } else {

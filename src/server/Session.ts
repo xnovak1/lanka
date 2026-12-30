@@ -6,12 +6,12 @@ import {
   type ServerMessage,
   type SessionView,
 } from '../shared/protocol.ts';
+import { isSameName } from '../shared/playerName.ts';
 import type { GameOptions } from './GameOptions.ts';
 import { LobbyPhase } from './phases/LobbyPhase.ts';
 import type { Phase, PhaseMessage } from './phases/Phase.ts';
 import { Player, type PlayerLink } from './Player.ts';
 import { PLAYER_COLORS } from './playerColors.ts';
-import { isSameName } from './playerName.ts';
 
 /** How long a Session waits for someone to come back once nobody is connected. */
 const EMPTY_MINUTES = 3;

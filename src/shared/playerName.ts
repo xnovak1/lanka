@@ -1,4 +1,4 @@
-import { MAX_NAME_LENGTH, type ErrorCode } from '../shared/protocol.ts';
+import { MAX_NAME_LENGTH, type ErrorCode } from './protocol.ts';
 
 /** Removes invisible characters and spare spaces, so that names which look the same are the same. */
 export function cleanName(name: string): string {

@@ -183,15 +183,22 @@ test('the home page leads back to a saved place, for as long as it exists', asyn
   const back = page.getByRole('button', { name: /^Return to/ });
   await expect(page.getByRole('button', { name: 'Join' })).toBeVisible();
   await expect(back).toBeHidden();
-  await page.getByLabel('Your name').fill('Ana');
+  await page.getByLabel('Your name').fill('Ana B');
   await page.getByRole('button', { name: 'Create a Session' }).click();
   const code = new URL(await page.getByLabel('Link to this Session').inputValue()).searchParams.get('code')!;
   await page.getByRole('button', { name: 'Start the Match' }).click();
   await expect(page.getByText('Round 1 of')).toBeVisible();
 
   await page.goto(server.httpUrl);
-  await expect(back).toHaveText(`Return to Session ${code} as Ana`);
+  await expect(back).toHaveText(`Return to Session ${code} as Ana B`);
   await back.click();
+  await expect(page.getByText('Round 1 of')).toBeVisible();
+
+  // Typing the same name leads there too, however it is written.
+  await page.goto(server.httpUrl);
+  await page.getByLabel('Your name').fill('ana  b');
+  await page.getByLabel('Session code').fill(` ${code.toLowerCase()}`);
+  await page.getByRole('button', { name: 'Join' }).click();
   await expect(page.getByText('Round 1 of')).toBeVisible();
 
   // Now the place goes, which the page can't know before it asks.

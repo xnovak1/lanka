@@ -2,7 +2,7 @@ import type { WebSocket } from 'ws';
 import type { ClientMessage, ErrorCode, ServerMessage } from '../shared/protocol.ts';
 import type { Clock } from './Clock.ts';
 import { parseClientMessage } from './parseClientMessage.ts';
-import { cleanName, nameProblem } from './playerName.ts';
+import { cleanName, nameProblem } from '../shared/playerName.ts';
 import type { Player, PlayerLink } from './Player.ts';
 import type { Session } from './Session.ts';
 import { RateLimiter } from './RateLimiter.ts';

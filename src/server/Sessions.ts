@@ -1,4 +1,5 @@
 import { CODE_LENGTH, CODE_LETTERS } from '../shared/protocol.ts';
+import { cleanCode } from '../shared/sessionCode.ts';
 import type { GameOptions } from './GameOptions.ts';
 import { Session } from './Session.ts';
 
@@ -21,7 +22,7 @@ export class Sessions {
   }
 
   find(code: string): Session | undefined {
-    return this.#byCode.get(code.trim().toUpperCase());
+    return this.#byCode.get(cleanCode(code));
   }
 
   /** Ends every Session, because the server is stopping. */
