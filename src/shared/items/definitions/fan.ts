@@ -14,6 +14,7 @@ export const fan: ItemDefinition = {
   category: 'helper',
   size: { width: 1, height: 1 },
   rotations: 4,
+  isFirm: true,
   reach: [STREAM],
   solids: () => [{ x: 0, y: 0, width: 1, height: 1 }],
   affect(body, item) {

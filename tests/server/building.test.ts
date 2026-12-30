@@ -86,9 +86,9 @@ test('the first to claim a cell keeps it, and the other can try elsewhere', asyn
   // On its end, this plank would share one cell with the other.
   ben!.player.send({ type: 'place', item: 'plank', x: 6, y: 0, rotation: 1 });
   expect((await ben!.player.next('error')).code).toBe('cells-not-free');
-  ben!.player.send({ type: 'place', item: 'plank', x: 7, y: 0, rotation: 1 });
+  ben!.player.send({ type: 'place', item: 'plank', x: 8, y: 0, rotation: 1 });
   const { phase } = await ben!.player.session(isRun);
-  expect(phase).toMatchObject({ items: [{ ownerId: ana!.id }, { ownerId: ben!.id, x: 7 }] });
+  expect(phase).toMatchObject({ items: [{ ownerId: ana!.id }, { ownerId: ben!.id, x: 8 }] });
 });
 
 test.each([
@@ -110,9 +110,9 @@ test.each([
 
 test('every cell of an Item has to be outside the Safe Zones, however it is turned', async () => {
   const [ana] = await startBuilding(1, only('plank'));
-  ana!.player.send({ type: 'place', item: 'plank', x: 7, y: 1, rotation: 0 });
+  ana!.player.send({ type: 'place', item: 'plank', x: 6, y: 1, rotation: 0 });
   expect((await ana!.player.next('error')).code).toBe('cells-not-free');
-  ana!.player.send({ type: 'place', item: 'plank', x: 8, y: 1, rotation: 1 });
+  ana!.player.send({ type: 'place', item: 'plank', x: 8, y: 0, rotation: 1 });
   await ana!.player.session(isRun);
 });
 

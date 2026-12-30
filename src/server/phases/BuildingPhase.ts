@@ -1,9 +1,10 @@
 import { definitionOf, type ItemType } from '../../shared/items/catalogue.ts';
 import type { PlacedItem } from '../../shared/items/Item.ts';
 import { canPlace } from '../../shared/items/placing.ts';
+import { linkPortals } from '../../shared/items/portals.ts';
 import type { ClientMessage, PhaseView, PlayerId, RoundView } from '../../shared/protocol.ts';
 import { BUILDING_SECONDS } from '../../shared/simulation/tuning.ts';
-import { drawOffer } from '../drawOffer.ts';
+import { drawOffers } from '../drawOffer.ts';
 import type { Player } from '../Player.ts';
 import type { Session } from '../Session.ts';
 import type { Phase, PhaseMessage } from './Phase.ts';
@@ -33,8 +34,13 @@ export class BuildingPhase implements Phase {
     this.#session = session;
     this.#options = options;
     this.#items = options.view.items;
-    const { clock, random, offerFor = () => drawOffer(random, options.offersBomb) } = session.options;
-    this.#offers = new Map(options.playerIds.map((id) => [id, offerFor(id)]));
+    const { clock, random, offerFor } = session.options;
+    const { playerIds, view, offersBomb } = options;
+    // Somebody else is first in every Round, because rare Items may run out.
+    const first = (view.round - 1) % Math.max(1, playerIds.length);
+    const order = [...playerIds.slice(first), ...playerIds.slice(0, first)];
+    const drawn = offerFor ? order.map(offerFor) : drawOffers(order.length, random, offersBomb, view.items);
+    this.#offers = new Map(order.map((id, index) => [id, drawn[index]!]));
     this.#endsAt = clock.now() + BUILDING_SECONDS * 1000;
     this.#cancel = clock.setTimeout(() => this.#end(), BUILDING_SECONDS * 1000);
   }
@@ -87,7 +93,7 @@ export class BuildingPhase implements Phase {
     }
     // Nobody places more than one Item in a Round.
     const id = `${player.id}-${this.#options.view.round}`;
-    this.#items = [...this.#items, { id, type, x, y, rotation, ownerId: player.id }];
+    this.#items = linkPortals([...this.#items, { id, type, x, y, rotation, ownerId: player.id }]);
     this.#placed.add(player.id);
     this.#session.broadcastSession();
     this.#endIfComplete();

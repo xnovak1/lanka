@@ -4,23 +4,27 @@ import type { PlacedItem } from '../../shared/items/Item.ts';
 import type { PlayerId } from '../../shared/protocol.ts';
 import type { Body } from '../../shared/simulation/movement.ts';
 import type { Outcome, Runner, RunState, World } from '../../shared/simulation/run.ts';
+import { LASER, STEPS_PER_SECOND } from '../../shared/simulation/tuning.ts';
 
 /** Something in a Run that is worth a sound or an effect. */
 export type RunEvent =
-  | { type: 'jumped' | 'finished'; playerId: PlayerId; body: Body }
+  | { type: 'jumped' | 'finished' | 'warped'; playerId: PlayerId; body: Body }
   | { type: 'died'; playerId: PlayerId; body: Body; cause: 'trap' | 'pit' | 'disconnected' }
   /** A spring launched somebody. */
   | { type: 'sprang'; item: PlacedItem }
   /** Every fire on the Map lit up. */
   | { type: 'ignited' }
   /** Every saw on the Map reached an end of its track. */
-  | { type: 'sawed' };
+  | { type: 'sawed' }
+  /** Every laser on the Map fired. */
+  | { type: 'fired' };
 
 /** A jump changes the speed by more than this at once, in cells per second. Fans and gravity take longer. */
 const JUMP_CHANGE = 5;
 const MIN_JUMP_SPEED = 4;
 /** Steps without a touch after which a spring launches somebody anew. */
 const SPRING_PAUSE = 10;
+const LASER_STEPS = LASER.everySeconds * STEPS_PER_SECOND;
 
 /**
  * Finds out what happened in a Run by comparing what is shown now with what was shown before, so that
@@ -31,6 +35,7 @@ export class RunEvents {
   readonly #springs: readonly PlacedItem[];
   readonly #hasFire: boolean;
   readonly #hasSaw: boolean;
+  readonly #hasLaser: boolean;
   #runners: Readonly<Record<PlayerId, Runner>> = {};
   #moment: Pick<RunState, 'step' | 'items'> | undefined;
 
@@ -39,6 +44,7 @@ export class RunEvents {
     this.#springs = items.filter(({ type }) => type === 'spring');
     this.#hasFire = items.some(({ type }) => type === 'fireplace');
     this.#hasSaw = items.some(({ type }) => type === 'saw');
+    this.#hasLaser = items.some(({ type }) => type === 'laser');
   }
 
   /** What happened since the last call. */
@@ -49,6 +55,7 @@ export class RunEvents {
       if (!before || before.outcome) continue;
       if (outcome?.type === 'finished') events.push({ type: 'finished', playerId, body });
       else if (outcome) events.push({ type: 'died', playerId, body, cause: this.#causeOf(outcome, body) });
+      else if (body.inPortal && !before.body.inPortal) events.push({ type: 'warped', playerId, body });
       else if (hasJumped(before.body, body)) events.push({ type: 'jumped', playerId, body });
     }
     if (moment && this.#moment) events.push(...this.#fromItems(this.#moment, moment));
@@ -73,6 +80,8 @@ export class RunEvents {
     }
     const turnsAt = (step: number) => Math.floor(step / SAW_TURN_STEPS);
     if (this.#hasSaw && turnsAt(to.step) > turnsAt(from.step)) events.push({ type: 'sawed' });
+    const shotsAt = (step: number) => Math.floor(step / LASER_STEPS);
+    if (this.#hasLaser && shotsAt(to.step) > shotsAt(from.step)) events.push({ type: 'fired' });
     return events;
   }
 }

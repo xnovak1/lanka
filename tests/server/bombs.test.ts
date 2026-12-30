@@ -25,9 +25,9 @@ test('a Bomb removes every Item that touches the 3×3 area around it, and disapp
     players: 5,
     build: [
       { item: 'block', x: 8, y: 2 },
-      // Only their ends are in the area.
-      { item: 'plank', x: 4, y: 1 },
-      { item: 'plank', x: 7, y: 3, rotation: 1 },
+      // Only parts of them are in the area.
+      { item: 'plank', x: 3, y: 1 },
+      { item: 'plank', x: 7, y: 2, rotation: 1 },
       // Right beside it, and right below it.
       { item: 'block', x: 9, y: 2 },
       { item: 'plank', x: 8, y: 4 },

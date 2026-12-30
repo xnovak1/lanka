@@ -15,6 +15,12 @@ const TRENCH = drawnMap([
   '#######.........##########',
   '##########################',
 ]);
+/** Without anything in the way. */
+const LONG_HALL = drawnMap([
+  ...Array.from({ length: 11 }, () => '..........................'),
+  'S........................F',
+  '##########################',
+]);
 const FLOOR = 12;
 
 let run: TestRun;
@@ -145,6 +151,7 @@ describe('a spring', () => {
 });
 
 describe('ice', () => {
+  /** On the ground itself, which stays as high as it is. */
   const ICE = [7, 10, 13].map((x) => ({ item: 'ice', x, y: 12 }) as const);
 
   /** How far a running Player still gets after x when they do this instead. */
@@ -160,7 +167,7 @@ describe('ice', () => {
     ['stopping', []],
     ['turning', ['left' as const]],
   ])('makes %s take longer', async (_, held) => {
-    run = await TestRun.start({ map: TRENCH, players: 3, build: ICE });
+    run = await TestRun.start({ map: LONG_HALL, players: 3, build: ICE });
     const onGround = await distanceFrom(3, held);
     const onIce = await distanceFrom(8, held);
     expect(run.body().y).toBe(FLOOR);
@@ -169,7 +176,7 @@ describe('ice', () => {
   });
 
   test('is only slippery on its surface', async () => {
-    run = await TestRun.start({ map: TRENCH, players: 3, build: ICE });
+    run = await TestRun.start({ map: LONG_HALL, players: 3, build: ICE });
     while (run.body().x < 17) await run.play(2, ['right']);
     expect(await distanceFrom(17, [])).toBeLessThan(1);
   });

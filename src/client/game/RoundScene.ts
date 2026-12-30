@@ -186,12 +186,16 @@ export class RoundScene extends Phaser.Scene {
         if (event.cause === 'trap') this.#playFor(event, 'trap');
         return this.#playFor(event, event.cause === 'pit' ? 'fall' : 'death');
       }
+      case 'warped':
+        return this.#playFor(event, 'portal');
       case 'sprang':
         return this.#play('spring', event.item.x, 0.7);
       case 'ignited':
         return this.#sounds?.play('fire');
       case 'sawed':
         return this.#sounds?.play('saw');
+      case 'fired':
+        return this.#sounds?.play('laser');
     }
   }
 

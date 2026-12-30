@@ -24,6 +24,9 @@ export const RELEASED_JUMP_SPEED = 7;
 export const CROUCHED_GRAVITY = 130;
 export const CROUCHED_MAX_FALL_SPEED = 32;
 
+/** Players on the ground walk up and down steps of this height without jumping. */
+export const STEP_UP = 0.5;
+
 /** The fastest a Player slides down a wall. */
 export const WALL_SLIDE_SPEED = 3;
 /** How close a Player has to be to a wall to slide down it or jump off it. */
@@ -45,6 +48,17 @@ export const SPRING_SPEED = 28;
 
 /** In place of `GROUND_ACCELERATION`. */
 export const ICE_ACCELERATION = 14;
+
+/** What is left of the speed of a Player who walks through honey, and how fast they jump off it: 1.2 cells high. */
+export const HONEY_SLOWDOWN = 0.4;
+export const HONEY_JUMP_SPEED = 12;
+/** The same for a wall with honey. */
+export const HONEY_SLIDE_SPEED = 1;
+export const HONEY_WALL_JUMP_SPEED = 11;
+export const HONEY_WALL_JUMP_PUSH = 6;
+
+/** How fast a conveyor belt runs. Slower than running, so that Players can get ahead against it. */
+export const BELT_SPEED = 5;
 
 /** How many cells around the start and the finish belong to their Safe Zones. */
 export const SAFE_ZONE_MARGIN = 2;
@@ -70,6 +84,9 @@ export const TRAP_KILL_POINTS = 20;
 
 /** How long a saw takes to the other end of its track. */
 export const SAW_SECONDS = 1.2;
+
+/** What a laser fires. Between two bolts there is room for a Player to pass. */
+export const LASER = { everySeconds: 1, speed: 14, length: 0.9, width: 0.25 } as const;
 
 /** What a fireplace does in turn, starting with the first. */
 export const FIRE = { safeSeconds: 1.4, warningSeconds: 0.7, burningSeconds: 1.2 } as const;

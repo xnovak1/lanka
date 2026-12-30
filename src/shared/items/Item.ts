@@ -11,6 +11,12 @@ export interface Size {
   readonly height: number;
 }
 
+/** By its top left corner. */
+export interface Cell {
+  readonly x: number;
+  readonly y: number;
+}
+
 /** An Item on the Map. */
 export interface PlacedItem {
   /** Unique within a Match. */
@@ -20,6 +26,8 @@ export interface PlacedItem {
   readonly x: number;
   readonly y: number;
   readonly rotation: Rotation;
+  /** Where the portal is that this one leads to. Missing while it waits for another. See `linkPortals`. */
+  readonly exit?: Cell;
   readonly ownerId: PlayerId;
 }
 
@@ -29,6 +37,15 @@ export interface Moment<State = unknown> {
   readonly step: number;
   /** What the Item remembers. See `startState`. */
   readonly state: State;
+}
+
+/** What a Trap fires, again and again. Sizes are in cells. */
+export interface ProjectileType {
+  /** The first one comes after this time too. */
+  readonly everySeconds: number;
+  readonly speed: number;
+  readonly length: number;
+  readonly width: number;
 }
 
 /**
@@ -54,6 +71,16 @@ export interface ItemDefinition<State = unknown> {
   readonly reach?: readonly Box[];
   /** What Players can stand on and bump into. */
   solids?(moment: Moment<State>): readonly Box[];
+  /** Whether its `solids` never move or vanish. Only then can ice lie on them, and a Path end at them. */
+  readonly isFirm?: true;
+  /** Whether it reflects Projectiles. It has to be one cell large, see `reflect`. */
+  readonly isMirror?: true;
+  /** Whether it takes up no cells, but lies on something firm. See `coatingPieces`. */
+  readonly isCoating?: true;
+  /** How many there can be on the Map at once. Nobody is offered another one then. */
+  readonly maxOnMap?: number;
+  /** What flies out of the side it faces. It kills until something solid stops it, see `projectiles.ts`. */
+  readonly fires?: ProjectileType;
   /** Touching this kills. */
   danger?(moment: Moment<State>): readonly Box[];
   /** Changes how a running Player moves, just before they move. Returns the same body if it doesn't. */

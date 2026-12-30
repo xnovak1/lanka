@@ -43,7 +43,7 @@ test('a block stops a Player, who can stand on it', async () => {
   expect(run.body().y).toBe(FLOOR - 1);
 });
 
-test('a plank in mid-air can be stood on along all three cells', async () => {
+test('a plank in mid-air can be stood on along all four cells', async () => {
   run = await TestRun.start({ map: HALL, build: [{ item: 'plank', x: 5, y: 4 }] });
   await run.play(4, ['right']);
   while (run.body().x < 3.2) await run.play(2, ['right']);
@@ -51,7 +51,7 @@ test('a plank in mid-air can be stood on along all three cells', async () => {
   while (!run.body().grounded) await run.play(2, ['right']);
   const landed = run.body();
   expect(landed.y).toBe(4);
-  while (run.body().x < 7.8) {
+  while (run.body().x < 8.8) {
     await run.play(2, ['right']);
     expect(run.body().y).toBe(4);
   }
@@ -60,7 +60,7 @@ test('a plank in mid-air can be stood on along all three cells', async () => {
 });
 
 test('a plank on its end is a wall', async () => {
-  run = await TestRun.start({ map: HALL, build: [{ item: 'plank', x: 6, y: 3, rotation: 1 }] });
+  run = await TestRun.start({ map: HALL, build: [{ item: 'plank', x: 6, y: 2, rotation: 1 }] });
   await run.play(60, ['right']);
   expect(run.body().x).toBeCloseTo(5.6);
   await run.play(8, ['right', 'jump']);

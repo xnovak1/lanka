@@ -1,10 +1,11 @@
 import { boxesOverlap, contains, type Box } from '../simulation/collision.ts';
 import type { GameMap } from '../simulation/GameMap.ts';
 import { definitionOf } from './catalogue.ts';
+import { coatingPieces } from './coatings.ts';
 import type { PlacedItem, Rotation } from './Item.ts';
 
 /** An Item somewhere, whether it has been placed or is only being considered. */
-export type Placement = Pick<PlacedItem, 'type' | 'x' | 'y' | 'rotation'>;
+export type Placement = Pick<PlacedItem, 'type' | 'x' | 'y' | 'rotation' | 'exit'>;
 
 /** The cells an Item takes up. */
 export function footprint(item: Placement): Box {
@@ -33,6 +34,16 @@ function turn(box: Box, rotation: Rotation, width: number, height: number): Box 
   }
 }
 
+/** Everything on the Map that stays solid and in its place for a whole Run. */
+export function firmSolids(map: GameMap, items: readonly Placement[]): Box[] {
+  const ofItems = items.flatMap((item) => {
+    const { isFirm, solids } = definitionOf(item);
+    // Being firm, it is the same at every moment.
+    return isFirm && solids ? solids({ step: 0, state: undefined }).map((box) => onMap(item, box)) : [];
+  });
+  return [...map.terrain, ...ofItems];
+}
+
 /**
  * Whether something deadly or solid could get into a Safe Zone from outside, and trap Players at the
  * start or block the finish. Helpers may reach in, because they do neither.
@@ -43,13 +54,23 @@ function reachesSafeZone({ safeZones }: GameMap, placement: Placement): boolean 
   return reach.some((box) => safeZones.some((zone) => boxesOverlap(onMap(placement, box), zone)));
 }
 
-/** Whether an Item may be placed here: inside the Map, on free cells, and outside the Safe Zones. */
-export function canPlace(map: GameMap, items: readonly PlacedItem[], placement: Placement): boolean {
+/**
+ * Whether an Item may be placed here: inside the Map, on free cells, and outside the Safe Zones. Ice and
+ * honey need something to lie on instead of free cells.
+ */
+export function canPlace(map: GameMap, items: readonly Placement[], placement: Placement): boolean {
   const cells = footprint(placement);
   const isBlocked = (box: Box) => boxesOverlap(cells, box);
   if (!contains({ x: 0, y: 0, width: map.width, height: map.height }, cells)) return false;
-  if (map.terrain.some(isBlocked) || map.safeZones.some(isBlocked)) return false;
+  if (map.safeZones.some(isBlocked)) return false;
+  const { category, isCoating } = definitionOf(placement);
+  if (isCoating) {
+    const isSame = (item: Placement) => definitionOf(item).isCoating && item.rotation === placement.rotation;
+    if (items.some((item) => isSame(item) && isBlocked(footprint(item)))) return false;
+    return coatingPieces(map, items, placement).length > 0;
+  }
+  if (map.terrain.some(isBlocked)) return false;
   if (reachesSafeZone(map, placement)) return false;
   // Bombs go over other Items, because they are meant to remove them.
-  return definitionOf(placement).category === 'bomb' || !items.some((item) => isBlocked(footprint(item)));
+  return category === 'bomb' || !items.some((item) => !definitionOf(item).isCoating && isBlocked(footprint(item)));
 }

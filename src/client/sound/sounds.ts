@@ -66,6 +66,21 @@ const SOUNDS = {
     volume: 0.1,
     wave: (t) => (((t * 210) % 1) * 2 - 1 + 0.6 * noise(t)) * Math.sin((Math.PI * t) / 0.25),
   },
+  /** A bolt that shoots away. */
+  laser: {
+    seconds: 0.18,
+    volume: 0.12,
+    wave: (t) => soft(sweep(1500, 220, 0.18, t)) * fade(t, 0.18),
+  },
+  /** Down into one end, and up out of the other. */
+  portal: {
+    seconds: 0.32,
+    volume: 0.3,
+    wave: (t) => {
+      const tone = t < 0.14 ? sweep(700, 240, 0.14, t) : sweep(300, 980, 0.18, t - 0.14);
+      return Math.sin(tone + 2 * Math.sin(TURN * 28 * t)) * fade(t, 0.32);
+    },
+  },
 } satisfies Record<string, Sound>;
 
 export type SoundName = keyof typeof SOUNDS;

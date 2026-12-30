@@ -73,6 +73,22 @@ An **Item** that changes how **Players** move but cannot kill.
 **Platform**:
 An **Item** that **Players** can stand on.
 
+**Projectile**:
+What a **Trap** fires, such as the bolt of a laser. It kills until something solid stops it, and never enters a **Safe Zone**.
+_Avoid_: Bullet, shot
+
+**Path**:
+The way that everything a **Trap** fires takes, around mirrors, through **Portals**, and up to the first **Item** or terrain that never moves or vanishes.
+_Avoid_: Beam, trajectory
+
+**Portal**:
+A **Helper** that is linked with the next one that any **Player** places. **Players** and **Projectiles** that go into one come out of the other. Alone, it does nothing, and there are never more than two on the **Map**.
+_Avoid_: Teleporter
+
+**Coating**:
+A **Helper** that lies on floors and walls that are already there, instead of taking up cells: ice or honey.
+_Avoid_: Layer, glue
+
 **Bomb**:
 An **Item** that removes placed **Items** around it and then disappears.
 

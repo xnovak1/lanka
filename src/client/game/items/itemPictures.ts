@@ -4,8 +4,8 @@ import { FIRE, STEPS_PER_SECOND } from '../../../shared/simulation/tuning.ts';
 import { CELL_SIZE } from '../cells.ts';
 import { ItemFigure } from './ItemFigure.ts';
 
-/** Three screen pixels per pixel of the art. */
-const SCALE = 1.5;
+/** Three screen pixels per pixel of the art, or two for whatever would be too wide for its card. */
+const scaleOf = (width: number) => (width > 3 ? 1 : 1.5);
 /** Pixels around the cells, for whatever sticks out. */
 const MARGIN = 6;
 /** A step at which an Item shows better what it does than at the start of a Run. */
@@ -17,14 +17,15 @@ const POSES: Partial<Record<ItemType, number>> = {
 export function takeItemPictures(scene: Phaser.Scene, taken: (type: ItemType, url: string) => void): void {
   for (const type of ITEM_TYPES) {
     const { width, height } = ITEMS[type].size;
-    const [w, h] = [width * CELL_SIZE * SCALE + 2 * MARGIN, height * CELL_SIZE * SCALE + 2 * MARGIN];
+    const scale = scaleOf(width);
+    const [w, h] = [width * CELL_SIZE * scale + 2 * MARGIN, height * CELL_SIZE * scale + 2 * MARGIN];
     const texture = scene.textures.addDynamicTexture(`picture-${type}`, w, h);
     if (!texture) continue;
     const figure = new ItemFigure(scene, { type, x: 0, y: 0, rotation: 0 });
     figure.show(POSES[type]);
     // Without the background, most of which would be outside.
     const [, item] = figure.containers;
-    item.setScale(SCALE).setPosition(w / 2, h / 2);
+    item.setScale(scale).setPosition(w / 2, h / 2);
     texture.draw(item).render();
     figure.destroy();
     texture.snapshot((image) => {

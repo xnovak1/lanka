@@ -6,5 +6,6 @@ export const block: ItemDefinition = {
   category: 'platform',
   size: { width: 1, height: 1 },
   rotations: 1,
+  isFirm: true,
   solids: () => [{ x: 0, y: 0, width: 1, height: 1 }],
 };
