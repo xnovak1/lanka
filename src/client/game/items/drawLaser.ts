@@ -12,11 +12,9 @@ const GLOW = 3;
 /** The part of the time between two bolts in which it charges. */
 const CHARGING = 0.45;
 const BURST_FRAMES = 3;
-/** Map pixels between the dots that show where the bolts go. */
-const DOTS = 16;
 
-/** A steel turret with a red lens, a dotted line along its way, and glowing bolts. */
-export const drawLaser: Drawing = (scene, figure, _, { path, onMap, behindOnMap }) => {
+/** A steel turret with a red lens that shows how far it is charged, and glowing bolts. Where they go is for Players to find out. */
+export const drawLaser: Drawing = (scene, figure, _, { path, onMap }) => {
   const bodies = frames(scene, 'laser', GLOW, CELL, CELL, (art, glow) => {
     const last = CELL - 1;
     art.rect(1, 5, CELL - 2, CELL - 6, P.stone2);
@@ -38,7 +36,6 @@ export const drawLaser: Drawing = (scene, figure, _, { path, onMap, behindOnMap 
   const body = picture(scene, bodies[0]!);
   figure.add(body);
 
-  if (path) behindOnMap.add(dotsAlong(scene, path));
   const bolts = scene.add.graphics();
   onMap.add(bolts);
   const bursts: Phaser.GameObjects.Image[] = [];
@@ -80,19 +77,6 @@ function drawBolt(g: Phaser.GameObjects.Graphics, path: Path, flight: Flight, st
       if (width + 2 * grow > 0 && height + 2 * grow > 0) g.fillRect(left - grow, top - grow, width + 2 * grow, height + 2 * grow);
     }
   }
-}
-
-/** Faint dots, so that everyone can see where it is dangerous. */
-function dotsAlong(scene: Phaser.Scene, path: Path): Phaser.GameObjects.Graphics {
-  const g = scene.add.graphics();
-  for (const { x, y, direction, length } of path) {
-    for (let along = DOTS / 2; along < length * CELL_SIZE; along += DOTS) {
-      const [left, top] = [x * CELL_SIZE + direction.x * along - PIXEL, y * CELL_SIZE + direction.y * along - PIXEL];
-      g.fillStyle(P.ink, 0.35).fillRect(left - PIXEL, top - PIXEL, 4 * PIXEL, 4 * PIXEL);
-      g.fillStyle(P.danger, 0.8).fillRect(left, top, 2 * PIXEL, 2 * PIXEL);
-    }
-  }
-  return g;
 }
 
 function addBurst(scene: Phaser.Scene, container: Phaser.GameObjects.Container): Phaser.GameObjects.Image {

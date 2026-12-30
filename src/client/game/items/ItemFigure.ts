@@ -32,21 +32,20 @@ export class ItemFigure {
         .container((cells.x + cells.width / 2) * CELL_SIZE, (cells.y + cells.height / 2) * CELL_SIZE, unturned)
         .setAngle(item.rotation * 90)
         .setDepth(depth);
-      // Undoes all of that again.
-      const onMap = scene.add.container(0, 0).setAngle(-item.rotation * 90);
-      const { x, y } = new Phaser.Math.Vector2(-turned.x, -turned.y).rotate(-item.rotation * (Math.PI / 2));
-      onMap.setPosition(x + (size.width / 2) * CELL_SIZE, y + (size.height / 2) * CELL_SIZE);
-      return { unturned, turned, onMap };
+      return { unturned, turned };
     };
     const [background, front] = [layer(BACKGROUND_DEPTH), layer(isCoating ? COATING_DEPTH : DEPTHS[category] + (reach ? MOVING_DEPTH : 0))];
+    // Undoes all of that again.
+    const onMap = scene.add.container(0, 0).setAngle(-item.rotation * 90);
+    const { x, y } = new Phaser.Math.Vector2(-front.turned.x, -front.turned.y).rotate(-item.rotation * (Math.PI / 2));
+    onMap.setPosition(x + (size.width / 2) * CELL_SIZE, y + (size.height / 2) * CELL_SIZE);
     this.containers = [background.turned, front.turned];
     this.#startState = startState;
     this.#animate = DRAWINGS[item.type](scene, front.unturned, background.unturned, {
       ...surroundings,
-      onMap: front.onMap,
-      behindOnMap: background.onMap,
+      onMap,
     });
-    for (const { unturned, onMap } of [background, front]) unturned.add(onMap);
+    front.unturned.add(onMap);
     this.show();
   }
 
