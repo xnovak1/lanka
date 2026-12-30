@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import { ITEM_TYPES, ITEMS, type ItemType } from '../../../shared/items/catalogue.ts';
+import { FIRE, STEPS_PER_SECOND } from '../../../shared/simulation/tuning.ts';
 import { CELL_SIZE } from '../cells.ts';
 import { ItemFigure } from './ItemFigure.ts';
 
@@ -7,6 +8,10 @@ import { ItemFigure } from './ItemFigure.ts';
 const SCALE = 2;
 /** Pixels around the cells, for whatever sticks out. */
 const MARGIN = 4;
+/** A step at which an Item shows better what it does than at the start of a Run. */
+const POSES: Partial<Record<ItemType, number>> = {
+  fireplace: (FIRE.safeSeconds + FIRE.warningSeconds + FIRE.burningSeconds / 2) * STEPS_PER_SECOND,
+};
 
 /** Calls back with a picture of every type of Item, as a URL for the page around the game. */
 export function takeItemPictures(scene: Phaser.Scene, taken: (type: ItemType, url: string) => void): void {
@@ -16,8 +21,11 @@ export function takeItemPictures(scene: Phaser.Scene, taken: (type: ItemType, ur
     const texture = scene.textures.addDynamicTexture(`picture-${type}`, w, h);
     if (!texture) continue;
     const figure = new ItemFigure(scene, { type, x: 0, y: 0, rotation: 0 });
-    figure.container.setScale(SCALE).setPosition(w / 2, h / 2);
-    texture.draw(figure.container).render();
+    figure.show(POSES[type]);
+    // Without the background, most of which would be outside.
+    const [, item] = figure.containers;
+    item.setScale(SCALE).setPosition(w / 2, h / 2);
+    texture.draw(item).render();
     figure.destroy();
     texture.snapshot((image) => {
       if (image instanceof HTMLImageElement) taken(type, image.src);

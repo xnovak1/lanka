@@ -6,10 +6,14 @@ import type { Moment } from '../../../shared/items/Item.ts';
  * unturned Item, one cell is `CELL_SIZE` pixels, and it is turned for you. That way it has the same
  * coordinates as the boxes in the Item's definition.
  *
+ * Whatever it does to the space around it, but isn't part of it, goes into `background`, which has the same
+ * coordinates and is behind all Items.
+ *
  * If the Item moves or changes, return a function that shows a moment. It is called every frame, with a
  * step that can lie between two whole ones. Outside a Run that is the start of the Run.
  */
 export type Drawing<State = unknown> = (
   scene: Phaser.Scene,
   figure: Phaser.GameObjects.Container,
+  background: Phaser.GameObjects.Container,
 ) => ((moment: Moment<State>) => void) | void;

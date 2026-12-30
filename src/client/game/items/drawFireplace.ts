@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { fireAt } from '../../../shared/items/definitions/fireplace.ts';
-import { CELL_SIZE, INK } from '../cells.ts';
+import { CELL_SIZE, DANGER, INK } from '../cells.ts';
 import type { Drawing } from './Drawing.ts';
 
 const MIDDLE = CELL_SIZE / 2;
@@ -9,14 +9,14 @@ const BOTTOM = 2 * CELL_SIZE;
 const LOGS = BOTTOM - 13;
 const HEIGHT = LOGS - 3;
 
-/** A stone hearth with logs. It is cold while safe, glows and throws sparks as a warning, and then burns. */
+/** Logs on a red grate. It is cold while safe, glows and throws sparks as a warning, and then burns. */
 export const drawFireplace: Drawing = (scene, figure) => {
   const flames = scene.add.graphics();
   const hearth = scene.add.graphics();
   hearth.fillStyle(INK).fillRoundedRect(3, LOGS - 2, CELL_SIZE - 6, 9, 4);
   hearth.fillStyle(0x9c5a3c).fillRoundedRect(5, LOGS, CELL_SIZE - 10, 5, 2);
   hearth.fillStyle(INK).fillRoundedRect(0, BOTTOM - 9, CELL_SIZE, 9, 3);
-  hearth.fillStyle(0x8b93ad);
+  hearth.fillStyle(DANGER);
   for (const x of [3, 12.5, 22]) hearth.fillRect(x, BOTTOM - 6, 7, 3);
   figure.add([flames, hearth]);
 

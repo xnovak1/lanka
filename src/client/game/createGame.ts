@@ -11,6 +11,7 @@ export interface LankaGame {
   receive(message: Extract<ServerMessage, { type: 'run' }>): void;
   /** Puts an Item in the Player's hand, or takes it away. */
   hold(type: ItemType | undefined): void;
+  mute(isMuted: boolean): void;
   destroy(): void;
 }
 
@@ -36,6 +37,7 @@ export function createGame(parent: HTMLElement, context: GameContext): LankaGame
     update: (session) => run.show(session),
     receive: (message) => run.receive(message.state, message.newestInput),
     hold: (type) => run.hold(type),
+    mute: (isMuted) => run.mute(isMuted),
     destroy: () => game.destroy(true),
   };
 }

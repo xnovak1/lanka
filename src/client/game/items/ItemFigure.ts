@@ -1,26 +1,40 @@
 import type Phaser from 'phaser';
+import type { ItemDefinition } from '../../../shared/items/Item.ts';
 import { definitionOf } from '../../../shared/items/catalogue.ts';
 import { footprint, type Placement } from '../../../shared/items/placing.ts';
 import { CELL_SIZE } from '../cells.ts';
 import type { Drawing } from './Drawing.ts';
 import { DRAWINGS } from './drawings.ts';
 
+/** Where Items cross, Traps are in front, so that nothing deadly is hidden. All are behind Combos and Players. */
+const DEPTHS: Record<ItemDefinition['category'], number> = { platform: 0.1, helper: 0.2, trap: 0.3, bomb: 0.4 };
+const BACKGROUND_DEPTH = 0.05;
+/** Items that leave their cells pass in front of others in their category that don't. */
+const MOVING_DEPTH = 0.05;
+
 /** One Item as drawn on the Map. */
 export class ItemFigure {
-  readonly container: Phaser.GameObjects.Container;
+  /** What is drawn in the background, and in front of that the Item itself. */
+  readonly containers: readonly [Phaser.GameObjects.Container, Phaser.GameObjects.Container];
   readonly #startState: unknown;
   readonly #animate: ReturnType<Drawing>;
 
   constructor(scene: Phaser.Scene, item: Placement) {
-    const { size, startState } = definitionOf(item);
+    const { size, startState, category, reach } = definitionOf(item);
     const cells = footprint(item);
-    // It turns around its middle.
-    const unturned = scene.add.container((-size.width / 2) * CELL_SIZE, (-size.height / 2) * CELL_SIZE);
-    this.container = scene.add
-      .container((cells.x + cells.width / 2) * CELL_SIZE, (cells.y + cells.height / 2) * CELL_SIZE, unturned)
-      .setAngle(item.rotation * 90);
+    // They turn around the middle of the Item.
+    const layer = (depth: number) => {
+      const unturned = scene.add.container((-size.width / 2) * CELL_SIZE, (-size.height / 2) * CELL_SIZE);
+      const turned = scene.add
+        .container((cells.x + cells.width / 2) * CELL_SIZE, (cells.y + cells.height / 2) * CELL_SIZE, unturned)
+        .setAngle(item.rotation * 90)
+        .setDepth(depth);
+      return { unturned, turned };
+    };
+    const [background, front] = [layer(BACKGROUND_DEPTH), layer(DEPTHS[category] + (reach ? MOVING_DEPTH : 0))];
+    this.containers = [background.turned, front.turned];
     this.#startState = startState;
-    this.#animate = DRAWINGS[item.type](scene, unturned);
+    this.#animate = DRAWINGS[item.type](scene, front.unturned, background.unturned);
     this.show();
   }
 
@@ -30,6 +44,6 @@ export class ItemFigure {
   }
 
   destroy(): void {
-    this.container.destroy();
+    for (const container of this.containers) container.destroy();
   }
 }

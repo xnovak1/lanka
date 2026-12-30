@@ -245,9 +245,30 @@ button:disabled {
   text-align: center;
 }
 
+.mute {
+  position: fixed;
+  top: 0.4rem;
+  right: 0.4rem;
+  width: 2.6rem;
+  min-height: 2.6rem;
+  height: 2.6rem;
+  padding: 0.3rem;
+}
+
+.mute svg {
+  display: block;
+  width: 100%;
+}
+
+.mute[aria-pressed='true'] {
+  background: #d5d9e6;
+}
+
+/* The mute button has the strip beside it, so that it covers no cell of the Map. */
 .game {
   position: relative;
-  width: 100vw;
+  width: calc(100vw - 3.4rem);
+  margin-right: 3.4rem;
   height: 100vh;
   overflow: hidden;
 }

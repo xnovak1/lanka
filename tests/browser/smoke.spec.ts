@@ -4,16 +4,28 @@ import { FIRST_MAP } from '../../src/shared/simulation/firstMap.ts';
 import { findColor } from './findColor.ts';
 import { expect, test } from './fixtures.ts';
 
-/** Clicks the middle of a cell of the first Map, which fills the window. */
+/** Clicks the middle of a cell of the first Map. */
 async function clickCell(page: Page, x: number, y: number): Promise<void> {
-  const { width, height } = page.viewportSize()!;
-  const position = [((x + 0.5) * width) / FIRST_MAP.width, ((y + 0.5) * height) / FIRST_MAP.height] as const;
+  const map = (await page.locator('canvas').boundingBox())!;
+  const position = [
+    map.x + ((x + 0.5) * map.width) / FIRST_MAP.width,
+    map.y + ((y + 0.5) * map.height) / FIRST_MAP.height,
+  ] as const;
   await page.mouse.move(...position);
   await page.mouse.click(...position);
 }
 
 test('two Players meet in a Session and play a Round of a Match', async ({ server, openPage }) => {
   const host = await openPage();
+  // Silence is remembered on the next visit.
+  const mute = host.getByRole('button', { name: 'Mute' });
+  await expect(mute).toHaveAttribute('aria-pressed', 'false');
+  await mute.click();
+  await host.reload();
+  await expect(mute).toHaveAttribute('aria-pressed', 'true');
+  await mute.click();
+  await expect(mute).toHaveAttribute('aria-pressed', 'false');
+
   await host.getByRole('button', { name: 'Create a Session' }).click();
   await expect(host.getByRole('alert')).toHaveText('Type your name first.');
   await host.getByLabel('Your name').fill('<b>Ana</b>');
@@ -40,6 +52,11 @@ test('two Players meet in a Session and play a Round of a Match', async ({ serve
 
   await host.getByRole('button', { name: 'Start the Match' }).click();
   for (const page of [host, friend]) await expect(page.locator('canvas')).toBeVisible();
+
+  // The mute button is beside the Map, so that Items can be placed everywhere on it.
+  const [map, button] = [(await host.locator('canvas').boundingBox())!, (await mute.boundingBox())!];
+  expect(map.x + map.width).toBeLessThanOrEqual(button.x);
+  expect(button.x + button.width).toBeLessThanOrEqual(host.viewportSize()!.width);
 
   // Both choose an Item and place it in mid-air. A click on cells that are taken does nothing.
   const instruction = (page: Page) => page.getByRole('status');

@@ -20,7 +20,7 @@ const STREAKS = [
 ] as const;
 
 /** A propeller in a frame, with a stream of air as far as it blows. */
-export const drawFan: Drawing = (scene, figure) => {
+export const drawFan: Drawing = (scene, figure, background) => {
   const stream = scene.add.graphics();
   const air = [
     { color: 0xffffff, alpha: 0.5 },
@@ -44,7 +44,8 @@ export const drawFan: Drawing = (scene, figure) => {
     propeller.fillStyle(INK).slice(0, 0, 10, angle, angle + 1.1).fillPath();
   }
   propeller.fillStyle(0xffffff).fillCircle(0, 0, 3);
-  figure.add([stream, ...streaks, frame, propeller]);
+  background.add([stream, ...streaks]);
+  figure.add([frame, propeller]);
 
   return ({ step }) => {
     propeller.setRotation(step * TURNS_PER_STEP * 2 * Math.PI);

@@ -50,7 +50,7 @@ export class ItemFigures {
 
   #popIn(figure: ItemFigure): void {
     this.#scene.tweens.add({
-      targets: figure.container,
+      targets: figure.containers,
       scale: { from: 1.5, to: 1 },
       ease: 'Back.easeOut',
       duration: POP_MS,

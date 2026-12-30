@@ -3,6 +3,7 @@ import type { PlayerView } from '../../shared/protocol.ts';
 import { bodyBox, type Body } from '../../shared/simulation/movement.ts';
 import { BODY_WIDTH, WALL_SLIDE_SPEED } from '../../shared/simulation/tuning.ts';
 import { CELL_SIZE, INK } from './cells.ts';
+import { NameTag } from './NameTag.ts';
 
 const WIDTH = BODY_WIDTH * CELL_SIZE;
 const FOOT_HEIGHT = 7;
@@ -26,7 +27,7 @@ export class Character {
   readonly #dust: readonly Phaser.GameObjects.Arc[];
   /** Trail beside a Player who crouches in mid-air. */
   readonly #streaks: readonly Phaser.GameObjects.Rectangle[];
-  readonly #tag: Phaser.GameObjects.Text;
+  readonly tag: NameTag;
 
   constructor(scene: Phaser.Scene, player: PlayerView, isLocal: boolean) {
     const color = Phaser.Display.Color.HexStringToColor(player.color).color;
@@ -44,18 +45,7 @@ export class Character {
     // Everyone else is behind the Player at this screen.
     const parts = [...this.#streaks, ...this.#feet, this.#body, this.#eyes, ...this.#dust];
     this.#figure = scene.add.container(0, 0, parts).setDepth(isLocal ? 2 : 1);
-    this.#tag = scene.add
-      .text(0, 0, player.name, {
-        fontFamily: '"Trebuchet MS", sans-serif',
-        fontSize: 18,
-        fontStyle: 'bold',
-        color: '#232946',
-        stroke: '#fffdf6',
-        strokeThickness: 5,
-        resolution: 2,
-      })
-      .setOrigin(0.5, 1)
-      .setDepth(isLocal ? 4 : 3);
+    this.tag = new NameTag(scene, player, isLocal);
   }
 
   show(body: Body): void {
@@ -78,7 +68,7 @@ export class Character {
     this.#showDust(body, y);
     const isDiving = body.crouched && !body.grounded && body.vy > STREAK_SPEED;
     for (const streak of this.#streaks) streak.setVisible(isDiving);
-    this.#tag.setPosition(x, y - height - 4);
+    this.tag.setAnchor(x, y - height - 4);
   }
 
   /** Feet walk on the ground, trail behind in mid-air, and push against a wall. */
@@ -109,6 +99,6 @@ export class Character {
 
   destroy(): void {
     this.#figure.destroy();
-    this.#tag.destroy();
+    this.tag.destroy();
   }
 }

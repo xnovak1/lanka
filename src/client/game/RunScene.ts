@@ -5,20 +5,30 @@ import type { PlacedItem } from '../../shared/items/Item.ts';
 import type { PlayerId, SessionView } from '../../shared/protocol.ts';
 import type { Buttons } from '../../shared/simulation/buttons.ts';
 import { FIRST_MAP } from '../../shared/simulation/firstMap.ts';
+import type { Body } from '../../shared/simulation/movement.ts';
 import { createWorld, type Runner, type RunState, type World } from '../../shared/simulation/run.ts';
 import { PredictedRunner } from '../netcode/PredictedRunner.ts';
 import { ReplayedRunners } from '../netcode/ReplayedRunners.ts';
 import { rideAlong } from '../netcode/rideAlong.ts';
 import type { SessionContext } from '../screens/Screen.ts';
+import { GameSounds } from '../sound/GameSounds.ts';
+import type { SoundName } from '../sound/sounds.ts';
+import { CELL_SIZE } from './cells.ts';
 import { Character } from './Character.ts';
 import { drawBuildingGuides } from './drawBuildingGuides.ts';
 import { drawDeath } from './drawDeath.ts';
 import { drawExplosion } from './drawExplosion.ts';
+import { drawFinish } from './drawFinish.ts';
 import { drawMap } from './drawMap.ts';
 import { ItemPlacer } from './ItemPlacer.ts';
 import { ItemFigures } from './items/ItemFigures.ts';
 import { takeItemPictures } from './items/itemPictures.ts';
+import { NameTag } from './NameTag.ts';
 import { readButtons } from './readButtons.ts';
+import { RunEvents, type RunEvent } from './RunEvents.ts';
+
+/** How loud others jump, die and finish, compared with the Player at this screen. */
+const OTHERS_VOLUME = 0.4;
 
 export interface GameContext extends SessionContext {
   /** The Player wants to choose another Item than the one in their hand. */
@@ -38,6 +48,9 @@ export class RunScene extends Phaser.Scene {
   #world!: World;
   #own!: PredictedRunner;
   #others!: ReplayedRunners;
+  #events!: RunEvents;
+  #sounds: GameSounds | undefined;
+  #isMuted = false;
   /** What the server said last. */
   #latest: RunState | undefined;
   readonly #characters = new Map<PlayerId, Character>();
@@ -60,10 +73,13 @@ export class RunScene extends Phaser.Scene {
       this.#context.send({ type: 'input', step, held }),
     );
     this.#others = new ReplayedRunners();
+    this.#events = new RunEvents(this.#world);
     this.#latest = undefined;
   }
 
   create(): void {
+    this.#sounds = new GameSounds(this.sound, this.cache);
+    this.#sounds.mute(this.#isMuted);
     drawMap(this, FIRST_MAP);
     this.#guides = drawBuildingGuides(this, FIRST_MAP);
     this.#items = new ItemFigures(this, FIRST_MAP);
@@ -92,11 +108,19 @@ export class RunScene extends Phaser.Scene {
     const isNewPhase = name !== this.#session.phase.name;
     // The Run begins without the Bombs, and without what they removed.
     if (name === 'run' && isNewPhase && this.#placer) {
-      for (const area of blastAreas(this.#placedItems)) drawExplosion(this, area);
+      for (const area of blastAreas(this.#placedItems)) {
+        drawExplosion(this, area);
+        this.#play('explosion', area.x + area.width / 2);
+      }
     }
     this.#session = session;
     // While building, nobody is on the Map.
     if (isNewPhase && (name === 'building' || name === 'run')) this.#prepareRun();
+  }
+
+  mute(isMuted: boolean): void {
+    this.#isMuted = isMuted;
+    this.#sounds?.mute(isMuted);
   }
 
   hold(type: ItemType | undefined): void {
@@ -119,7 +143,8 @@ export class RunScene extends Phaser.Scene {
     // Phaser's own delta is smoothed, but the server's steps follow real time.
     const now = performance.now();
     const isRunning = this.#session.phase.name === 'run';
-    if (isRunning) this.#own.update(now - this.#updatedAt, this.#buttons());
+    const ms = now - this.#updatedAt;
+    if (isRunning) this.#own.update(ms, this.#buttons());
     this.#updatedAt = now;
 
     const { name } = this.#session.phase;
@@ -135,16 +160,49 @@ export class RunScene extends Phaser.Scene {
     const own = isRunning ? this.#own.runner : this.#latest?.runners[this.#playerId];
     const others = this.#others.at(now);
     const onItems = past && shown ? rideAlong(others, this.#world, past, shown.step) : others;
-    this.#draw({ ...onItems, ...(own && { [this.#playerId]: own }) });
+    const runners = { ...onItems, ...(own && { [this.#playerId]: own }) };
+    this.#draw(runners, ms);
+    for (const event of this.#events.notice(runners, shown)) this.#react(event);
   }
 
-  #draw(runners: Readonly<Record<PlayerId, Runner>>): void {
+  /** Sounds and effects for what has just been shown. */
+  #react(event: RunEvent): void {
+    switch (event.type) {
+      case 'jumped':
+        return this.#playFor(event, 'jump');
+      case 'finished':
+        drawFinish(this, event.body);
+        return this.#playFor(event, 'finish');
+      case 'died': {
+        const player = this.#session.players.find(({ id }) => id === event.playerId);
+        if (player) drawDeath(this, player, event.body);
+        if (event.cause === 'trap') this.#playFor(event, 'trap');
+        return this.#playFor(event, event.cause === 'pit' ? 'fall' : 'death');
+      }
+      case 'sprang':
+        return this.#play('spring', event.item.x, 0.7);
+      case 'ignited':
+        return this.#sounds?.play('fire');
+      case 'sawed':
+        return this.#sounds?.play('saw');
+    }
+  }
+
+  #playFor({ playerId, body }: { playerId: PlayerId; body: Body }, name: SoundName): void {
+    this.#play(name, body.x, playerId === this.#playerId ? 1 : OTHERS_VOLUME);
+  }
+
+  /** Plays a sound from the side of the Map where it comes from. `x` is in cells. */
+  #play(name: SoundName, x: number, volume = 1): void {
+    this.#sounds?.play(name, { volume, side: (2 * x) / FIRST_MAP.width - 1 });
+  }
+
+  #draw(runners: Readonly<Record<PlayerId, Runner>>, ms: number): void {
     for (const player of this.#session.players) {
       const runner = runners[player.id];
       if (!runner) continue;
       let character = this.#characters.get(player.id);
       if (runner.outcome?.type === 'died') {
-        if (character) drawDeath(this, player, runner.body);
         character?.destroy();
         this.#characters.delete(player.id);
         continue;
@@ -160,5 +218,7 @@ export class RunScene extends Phaser.Scene {
       character.destroy();
       this.#characters.delete(id);
     }
+    const tags = [...this.#characters.values()].map(({ tag }) => tag);
+    NameTag.arrange(tags, FIRST_MAP.width * CELL_SIZE, ms);
   }
 }
