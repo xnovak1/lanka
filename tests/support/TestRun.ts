@@ -8,7 +8,6 @@ import type { Body } from '../../src/shared/simulation/movement.ts';
 import { isRunOver, type Outcome, type RunState } from '../../src/shared/simulation/run.ts';
 import {
   BUILDING_SECONDS,
-  RUN_SECONDS,
   SCORES_SECONDS,
   STEPS_PER_SECOND,
 } from '../../src/shared/simulation/tuning.ts';
@@ -32,9 +31,11 @@ export type Builds = readonly (Build | undefined)[];
 /** A server with a started Run, played step by step through the WebSocket. */
 export class TestRun {
   readonly server: TestServer;
-  readonly players: readonly FakePlayer[];
+  readonly players: FakePlayer[];
   readonly ids: readonly string[];
   readonly code: string;
+  /** What leads each Player back after they have disconnected. */
+  readonly #tokens: readonly string[];
   state!: RunState;
   /** What the next Offers will consist of. */
   readonly #offers: Map<string, ItemType[]>;
@@ -48,6 +49,7 @@ export class TestRun {
     code: string,
     players: FakePlayer[],
     ids: string[],
+    tokens: string[],
     offers: Map<string, ItemType[]>,
   ) {
     this.#offers = offers;
@@ -55,6 +57,7 @@ export class TestRun {
     this.server = server;
     this.players = players;
     this.ids = ids;
+    this.#tokens = tokens;
   }
 
   /** Starts a Run on this Map, or on the first Map, once these Items are placed. */
@@ -69,9 +72,9 @@ export class TestRun {
       ...(map && { map }),
       offerFor: (id) => offers.get(id) ?? ['block', 'block', 'block'],
     });
-    const { code, players, ids } = await server.gather(count);
+    const { code, players, ids, tokens } = await server.gather(count);
     players[0]!.send({ type: 'choose-rounds', rounds });
-    const run = new TestRun(server, code, players, ids, offers);
+    const run = new TestRun(server, code, players, ids, tokens, offers);
     await run.playAgain(build);
     return run;
   }
@@ -163,9 +166,19 @@ export class TestRun {
     await this.wait(steps + (steps % STEPS_PER_BROADCAST));
   }
 
-  /** Lets time pass until the Run has ended. */
+  /** Ends the Run: whoever is still running disconnects, which counts as dying, and comes back at once. */
   async finish(): Promise<void> {
-    await this.wait(RUN_SECONDS * STEPS_PER_SECOND);
+    if (this.#isOver(this.state)) return;
+    for (const [index, id] of this.ids.entries()) {
+      const runner = this.state.runners[id];
+      if (!runner || runner.outcome) continue;
+      this.players[index]!.disconnect();
+      await this.players[index]!.closed;
+      const player = await this.server.connect();
+      await player.rejoin(this.code, this.#tokens[index]!);
+      this.players[index] = player;
+    }
+    await this.wait(STEPS_PER_BROADCAST);
   }
 
   /** The scores of a Run that has ended, in the order the Players joined. */

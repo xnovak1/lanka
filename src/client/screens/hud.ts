@@ -1,8 +1,7 @@
 import type { PlayerId, ServerMessage, SessionView } from '../../shared/protocol.ts';
-import { secondsLeft } from '../../shared/simulation/run.ts';
 import { element } from '../element.ts';
 
-/** The last seconds of a countdown stand out. */
+/** The last seconds of the countdown stand out. */
 const HURRY_SECONDS = 10;
 
 const OUTCOMES = {
@@ -22,7 +21,7 @@ const NOT_IN_LAST_ROUND = 'Watch the others. This is the last Round.';
 export interface Hud {
   readonly root: HTMLElement;
   update(session: SessionView): void;
-  /** Takes the time and the own Player's outcome from the Run. */
+  /** Takes the own Player's outcome from the Run. */
   receive(message: Extract<ServerMessage, { type: 'run' }>): void;
   destroy(): void;
 }
@@ -40,7 +39,7 @@ export function createHud(playerId: PlayerId): Hud {
   };
 
   let ticking: ReturnType<typeof setInterval> | undefined;
-  /** Between two messages of a Building Phase the time passes here, unlike in a Run. */
+  /** Only a Building Phase has a time limit. Between two of its messages the time passes here. */
   const countDown = (msLeft: number) => {
     const endsAt = performance.now() + msLeft;
     const tick = () => showSeconds(Math.max(0, Math.ceil((endsAt - performance.now()) / 1000)));
@@ -56,14 +55,14 @@ export function createHud(playerId: PlayerId): Hud {
       clearInterval(ticking);
       root.hidden = phase.name !== 'run' && phase.name !== 'building';
       isSuddenDeath = phase.name === 'run' && phase.suddenDeath === true;
+      countdown.hidden = phase.name !== 'building';
       if (phase.name === 'building') countDown(phase.msLeft);
       if (phase.name === 'run' || phase.name === 'building') {
         isLastRound = phase.round === phase.rounds;
         round.textContent = isSuddenDeath ? 'Sudden Death' : `Round ${phase.round} of ${phase.rounds}`;
-      } else countdown.textContent = outcome.textContent = '';
+      } else outcome.textContent = '';
     },
     receive({ state }) {
-      showSeconds(secondsLeft(state));
       const own = state.runners[playerId];
       const absent = isLastRound ? NOT_IN_LAST_ROUND : NOT_IN_ROUND;
       const hint = isSuddenDeath ? SUDDEN_DEATH[own ? 'running' : 'watching'] : own ? '' : absent;

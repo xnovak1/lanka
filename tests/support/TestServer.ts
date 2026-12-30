@@ -30,16 +30,18 @@ export class TestServer {
   }
 
   /** Lets this many Players meet in the Lobby of a new Session. The first is the Host. */
-  async gather(count: number): Promise<{ code: string; players: FakePlayer[]; ids: string[] }> {
+  async gather(count: number): Promise<{ code: string; players: FakePlayer[]; ids: string[]; tokens: string[] }> {
     const host = await this.connect();
-    const { playerId, session } = await host.create('Player 1');
-    const [players, ids] = [[host], [playerId]];
+    const { playerId, token, session } = await host.create('Player 1');
+    const [players, ids, tokens] = [[host], [playerId], [token]];
     for (let number = 2; number <= count; number++) {
       const player = await this.connect();
-      ids.push((await player.join(session.code, `Player ${number}`)).playerId);
+      const joined = await player.join(session.code, `Player ${number}`);
+      ids.push(joined.playerId);
+      tokens.push(joined.token);
       players.push(player);
     }
-    return { code: session.code, players, ids };
+    return { code: session.code, players, ids, tokens };
   }
 
   connect(): Promise<FakePlayer> {

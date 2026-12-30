@@ -68,15 +68,14 @@ test('Players who finish in the same step share the better place', async () => {
   ]);
 });
 
-test('a Run ends after 60 seconds, and whoever has not finished scores nothing', async () => {
+test('a Run has no time limit', async () => {
   run = await TestRun.start({ map: FLAT });
-  await run.wait(60 * 60 - 4);
+  await run.wait(5 * 60 * 60);
   expect(run.outcome()).toBeUndefined();
-  expect(run.state.step).toBe(3598);
-  await run.wait(2);
+  while (!run.outcome()) await run.play(2, ['right']);
 
   const { scores } = await phase(run.players[0]!, 'scores');
-  expect(scores).toMatchObject([{ gained: 0, points: 0 }]);
+  expect(scores).toMatchObject([{ gained: 150, points: 150 }]);
 });
 
 test('a Run ends as soon as the last Player still running leaves', async () => {

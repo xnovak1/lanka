@@ -35,7 +35,7 @@ The part of a **Round** in which every **Player** chooses and places one **Item*
 _Avoid_: Edit phase, party box
 
 **Run**:
-The part of a **Round** in which **Players** race from start to finish with one life each.
+The part of a **Round** in which **Players** race from start to finish with one life each. It has no time limit, and ends once everyone has finished or died.
 _Avoid_: Playing phase, race
 
 **Sudden Death**:

@@ -76,7 +76,7 @@ test('two Players meet in a Session and play a Round of a Match', async ({ serve
   await clickCell(friend, 20, 4);
   await friend.keyboard.press('r');
   await clickCell(friend, 26, 4);
-  for (const page of [host, friend]) await expect(page.getByRole('timer')).toHaveText(/^(60|5\d)$/);
+  for (const page of [host, friend]) await expect(page.getByRole('timer')).toBeHidden();
 
   const where = async (page: Page, player: number) => (await findColor(page, PLAYER_COLORS[player]!))?.x ?? 0;
   for (const page of [host, friend]) {
@@ -98,7 +98,6 @@ test('two Players meet in a Session and play a Round of a Match', async ({ serve
   }
   // On their own page the friend is drawn in front, so the Host can't cover them.
   expect(await where(friend, 1)).toBeCloseTo(friendStart, 2);
-  await expect(friend.getByRole('timer')).toHaveText(/^[45]\d$/);
 
   // Walking on leads into the pit. The Run lasts until the friend has died too.
   await expect(host.getByRole('status')).toContainText('You died');

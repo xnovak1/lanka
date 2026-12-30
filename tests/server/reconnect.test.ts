@@ -422,7 +422,8 @@ test('whoever is away when a Match ends has no place, points or part in the next
   await start(present);
   await startRun(present);
   expect(Object.keys(await runners(host!)).sort()).toEqual(present.map(({ id }) => id).sort());
-  server.clock.advance(90 * SECOND);
+  for (const friend of present) await hold(friend, 'left');
+  server.clock.advance(4 * SECOND);
   expect(new Set(Object.values(pointsOf((await seen(host!, 'scores')).phase)))).toEqual(new Set([0]));
 });
 

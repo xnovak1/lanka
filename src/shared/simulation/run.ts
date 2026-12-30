@@ -11,7 +11,6 @@ import { carryBody, type MovingSolid } from './carrying.ts';
 import { boxesOverlap, type Box } from './collision.ts';
 import type { GameMap } from './GameMap.ts';
 import { bodyAt, bodyBox, stepBody, type Body } from './movement.ts';
-import { RUN_SECONDS, STEPS_PER_SECOND } from './tuning.ts';
 
 /** What stays the same during a Run. Build it once per Run with `createWorld`. */
 export interface World {
@@ -66,8 +65,6 @@ interface Danger {
   readonly ownerIds: readonly PlayerId[];
 }
 
-const RUN_STEPS = RUN_SECONDS * STEPS_PER_SECOND;
-
 export function createWorld(map: GameMap, items: readonly PlacedItem[]): World {
   return {
     map,
@@ -121,14 +118,9 @@ export function stepRun(world: World, state: RunState, held: Readonly<Record<Pla
   return { step, runners, items };
 }
 
-/** Whether nobody is running any more, or the time is up. */
-export function isRunOver({ step, runners }: RunState): boolean {
-  return step >= RUN_STEPS || Object.values(runners).every((runner) => runner.outcome);
-}
-
-/** The time left in a Run, rounded up to whole seconds. */
-export function secondsLeft({ step }: RunState): number {
-  return Math.max(0, Math.ceil((RUN_STEPS - step) / STEPS_PER_SECOND));
+/** Whether nobody is running any more. There is no time limit. */
+export function isRunOver({ runners }: RunState): boolean {
+  return Object.values(runners).every((runner) => runner.outcome);
 }
 
 /** Everything solid at one step, and where it was at another. */

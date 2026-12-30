@@ -1,5 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import type { PlacedItem } from '../../src/shared/items/Item.ts';
+import { drawnMap } from '../../src/shared/simulation/GameMap.ts';
 import type { Runner } from '../../src/shared/simulation/run.ts';
 import type { FakePlayer } from '../support/FakePlayer.ts';
 import { TestRun } from '../support/TestRun.ts';
@@ -7,6 +8,13 @@ import { TestServer } from '../support/TestServer.ts';
 import { HALL } from '../support/maps.ts';
 
 const FLOOR = 6;
+
+/** Like the hall, but with a pit to the left of the start. */
+const FINISH_OR_PIT = drawnMap([
+  ...Array.from({ length: 5 }, () => '....................'),
+  '..S................F',
+  '..##################',
+]);
 
 let server: TestServer;
 afterEach(() => server.stop());
@@ -112,16 +120,15 @@ test('two Bombs with overlapping areas both explode, even if one is in the area 
 });
 
 test('after a Run nobody finished, and only then, every Offer contains a Bomb', async () => {
-  server = await TestServer.start({ map: HALL });
+  server = await TestServer.start({ map: FINISH_OR_PIT });
   const players = await startMatch(10);
   const offers = () => Promise.all(players.map(async (player) => (await player.next('offer')).items));
   const haveBomb = async () => (await offers()).map((offer) => offer.includes('bomb'));
   const run = async (finishes: boolean) => {
     server.clock.advance(20_000);
     await players[0]!.session(({ phase }) => phase.name === 'run');
-    if (finishes) players[0]!.send({ type: 'input', step: 1, held: ['right'] });
-    await players[0]!.settled();
-    server.clock.advance(60_000);
+    for (const [index, player] of players.entries()) await hold(player, finishes && index === 0 ? 'right' : 'left');
+    server.clock.advance(10_000);
     await players[0]!.session(({ phase }) => phase.name === 'scores');
     server.clock.advance(5000);
   };
@@ -140,25 +147,31 @@ test('after a Run nobody finished, and only then, every Offer contains a Bomb', 
 });
 
 test('a Player who finishes and then leaves has still finished', async () => {
-  server = await TestServer.start({ map: HALL });
+  server = await TestServer.start({ map: FINISH_OR_PIT });
   const [ana, ...others] = await startMatch(10);
   await ana!.next('offer');
   server.clock.advance(20_000);
   await ana!.session(({ phase }) => phase.name === 'run');
-  ana!.send({ type: 'input', step: 1, held: ['right'] });
-  await ana!.settled();
-  server.clock.advance(30_000);
+  await hold(ana!, 'right');
+  server.clock.advance(10_000);
   const isFinished = ({ outcome }: Runner) => outcome?.type === 'finished';
   await ana!.next('run', ({ state }) => Object.values(state.runners).some(isFinished));
   ana!.disconnect();
   await others[0]!.session(({ players, phase }) => players[0]!.away === true && phase.name === 'run');
 
-  server.clock.advance(30_000);
+  for (const player of others) await hold(player, 'left');
+  server.clock.advance(4000);
   for (const player of others) await player.session(({ phase }) => phase.name === 'scores');
   server.clock.advance(5000);
   const offers = await Promise.all(others.map(async (player) => (await player.next('offer')).items));
   expect(offers.every((offer) => offer.includes('bomb'))).toBe(false);
 });
+
+/** Holds one button for the rest of the Run. */
+async function hold(player: FakePlayer, button: 'left' | 'right'): Promise<void> {
+  player.send({ type: 'input', step: 1, held: [button] });
+  await player.settled();
+}
 
 /** Players in a Match that has just started, on `server`. */
 async function startMatch(count: number): Promise<FakePlayer[]> {
