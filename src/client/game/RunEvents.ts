@@ -1,5 +1,5 @@
+import { isBurning } from '../../shared/items/definitions/flamethrower.ts';
 import { SAW_TURN_STEPS } from '../../shared/items/definitions/saw.ts';
-import { fireAt } from '../../shared/items/definitions/fireplace.ts';
 import type { PlacedItem } from '../../shared/items/Item.ts';
 import type { PlayerId } from '../../shared/protocol.ts';
 import type { Body } from '../../shared/simulation/movement.ts';
@@ -42,7 +42,7 @@ export class RunEvents {
   constructor({ map, items }: Pick<World, 'map' | 'items'>) {
     this.#mapHeight = map.height;
     this.#springs = items.filter(({ type }) => type === 'spring');
-    this.#hasFire = items.some(({ type }) => type === 'fireplace');
+    this.#hasFire = items.some(({ type }) => type === 'flamethrower');
     this.#hasSaw = items.some(({ type }) => type === 'saw');
     this.#hasLaser = items.some(({ type }) => type === 'laser');
   }
@@ -75,7 +75,7 @@ export class RunEvents {
       const [before, now] = [from, to].map(({ items }) => items[item.id] as number | null | undefined);
       if (typeof now === 'number' && now > (before ?? -Infinity) + SPRING_PAUSE) events.push({ type: 'sprang', item });
     }
-    if (this.#hasFire && fireAt(from.step) !== 'burning' && fireAt(to.step) === 'burning') {
+    if (this.#hasFire && !isBurning(from.step) && isBurning(to.step)) {
       events.push({ type: 'ignited' });
     }
     const turnsAt = (step: number) => Math.floor(step / SAW_TURN_STEPS);

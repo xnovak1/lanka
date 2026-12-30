@@ -2,7 +2,7 @@ import type Phaser from 'phaser';
 import type { Parts } from '../../../shared/items/combos/Combo.ts';
 import type { ComboType } from '../../../shared/items/combos/catalogue.ts';
 import type { GameMap } from '../../../shared/simulation/GameMap.ts';
-import { drawFlamethrower } from './drawFlamethrower.ts';
+import { drawFirestorm } from './drawFirestorm.ts';
 
 /**
  * Draws what a Combo adds to its two Items, by adding Game Objects to `figure`. Unlike in the drawing of
@@ -18,5 +18,5 @@ export type ComboDrawing = (
 
 /** What every type of Combo looks like, in alphabetical order. */
 export const COMBO_DRAWINGS: Record<ComboType, ComboDrawing> = {
-  flamethrower: drawFlamethrower,
+  firestorm: drawFirestorm,
 };

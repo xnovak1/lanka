@@ -1,11 +1,11 @@
 import type { Box } from '../../simulation/collision.ts';
 import { footprint, type Placement } from '../placing.ts';
 import type { ComboDefinition, Parts } from './Combo.ts';
-import { flamethrower } from './flamethrower.ts';
+import { firestorm } from './firestorm.ts';
 
 /** Every type of Combo. Each also needs a drawing in `client/game/items/comboDrawings.ts`. */
 export const COMBOS = {
-  flamethrower,
+  firestorm,
 } satisfies Record<string, ComboDefinition>;
 
 export type ComboType = keyof typeof COMBOS;

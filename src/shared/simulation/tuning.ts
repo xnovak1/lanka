@@ -87,5 +87,5 @@ export const SAW_SECONDS = 1.2;
 /** What a laser fires. Between two bolts there is room for a Player to pass. */
 export const LASER = { everySeconds: 1, speed: 14, length: 0.9, width: 0.25 } as const;
 
-/** What a fireplace does in turn, starting with the first. */
-export const FIRE = { safeSeconds: 1.4, warningSeconds: 0.7, burningSeconds: 1.2 } as const;
+/** What a flamethrower does in turn, starting with the first. */
+export const FIRE = { offSeconds: 2.1, burningSeconds: 1.2 } as const;
