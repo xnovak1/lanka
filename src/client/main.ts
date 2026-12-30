@@ -46,7 +46,7 @@ function showHome(message = ''): void {
   closeScreen();
   connection?.close();
   connection = undefined;
-  home = homeScreen({ code: linkedCode(), message, enter });
+  home = homeScreen({ code: linkedCode(), message, enter, savedPlace, returnTo });
   app.replaceChildren(home.root);
 }
 
@@ -70,8 +70,14 @@ function enter(message: ClientMessage): void {
     saved !== undefined &&
     isSameCode(message.code, saved.code) &&
     message.name.trim().toLowerCase() === saved.name.toLowerCase();
-  place = isReturn ? saved : undefined;
-  connect().send(place ? { type: 'rejoin', code: place.code, token: place.token } : message);
+  if (isReturn) return returnTo(saved);
+  place = undefined;
+  connect().send(message);
+}
+
+function returnTo(saved: Place): void {
+  place = saved;
+  connect().send({ type: 'rejoin', code: saved.code, token: saved.token });
 }
 
 function showSession(session: SessionView): void {
@@ -157,7 +163,7 @@ function tryToReturn(): void {
   if (!returning || !place || connection) return;
   clearTimeout(returning.timer);
   returning.attempts++;
-  connect().send({ type: 'rejoin', code: place.code, token: place.token });
+  returnTo(place);
 }
 
 function stopReturning(): void {

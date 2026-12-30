@@ -177,3 +177,31 @@ test('R and Esc work as soon as an Item can be picked, on a slow connection too'
   await clickCell(page, 20, 4);
   await expect.poll(() => placed).toEqual([expect.objectContaining({ item: 'plank', rotation: 1 })]);
 });
+
+test('the home page leads back to a saved place, for as long as it exists', async ({ server, openPage }) => {
+  const page = await openPage();
+  const back = page.getByRole('button', { name: /^Return to/ });
+  await expect(page.getByRole('button', { name: 'Join' })).toBeVisible();
+  await expect(back).toBeHidden();
+  await page.getByLabel('Your name').fill('Ana');
+  await page.getByRole('button', { name: 'Create a Session' }).click();
+  const code = new URL(await page.getByLabel('Link to this Session').inputValue()).searchParams.get('code')!;
+  await page.getByRole('button', { name: 'Start the Match' }).click();
+  await expect(page.getByText('Round 1 of')).toBeVisible();
+
+  await page.goto(server.httpUrl);
+  await expect(back).toHaveText(`Return to Session ${code} as Ana`);
+  await back.click();
+  await expect(page.getByText('Round 1 of')).toBeVisible();
+
+  // Now the place goes, which the page can't know before it asks.
+  await page.goto(server.httpUrl);
+  await page.evaluate(() => {
+    const place = JSON.parse(localStorage.getItem('lanka.place')!);
+    localStorage.setItem('lanka.place', JSON.stringify({ ...place, token: 'gone' }));
+  });
+  await back.click();
+  await expect(page.getByRole('alert')).toContainText('Your place in that Session is gone');
+  await expect(back).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Join' })).toBeEnabled();
+});
