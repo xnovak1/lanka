@@ -2,7 +2,6 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from 'node:net';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { WEBSOCKET_PATH, type ServerMessage } from '../shared/protocol.ts';
-import { FIRST_MAP } from '../shared/simulation/firstMap.ts';
 import { realClock } from './Clock.ts';
 import { Connection } from './Connection.ts';
 import type { GameOptions } from './GameOptions.ts';
@@ -38,7 +37,7 @@ export async function startServer(options: Partial<ServerOptions> = {}): Promise
     servePage = notFound,
     clock = realClock,
     random = Math.random,
-    map = FIRST_MAP,
+    map,
     offerFor,
   } = options;
   const sessions = new Sessions({ clock, random, map, offerFor });

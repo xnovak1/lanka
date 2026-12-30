@@ -47,7 +47,7 @@ async function final(): Promise<{ suddenDeath?: true; standings: [string, number
 test('Players tied for first run once more while the others watch, and the first to finish wins', async () => {
   await playMatch(DROP, [], [], ['left'], ['left']);
   await run.next();
-  expect(run.phase).toEqual({ name: 'run', round: 5, rounds: 5, items: [], suddenDeath: true, scenery: expect.any(String) });
+  expect(run.phase).toEqual({ name: 'run', round: 5, rounds: 5, items: [], suddenDeath: true, map: 'meadow', scenery: expect.any(String) });
   expect(Object.keys(run.state.runners)).toEqual([run.ids[0], run.ids[1]]);
 
   // It is decided once the first has finished, although the second is still running.
@@ -66,7 +66,7 @@ test('Players tied for first run once more while the others watch, and the first
   });
 
   run.server.clock.advance(10_000);
-  expect(await nextPhase()).toEqual({ name: 'lobby', rounds: 5 });
+  expect(await nextPhase()).toEqual({ name: 'lobby', rounds: 5, map: 'meadow' });
 });
 
 test('tied Players start Sudden Death from the same place, so that equal moves share the win', async () => {

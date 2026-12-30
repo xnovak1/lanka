@@ -3,6 +3,7 @@ import type { PlacedItem } from '../../shared/items/Item.ts';
 import { canPlace } from '../../shared/items/placing.ts';
 import { linkPortals } from '../../shared/items/portals.ts';
 import type { ClientMessage, PhaseView, PlayerId, RoundView } from '../../shared/protocol.ts';
+import type { GameMap } from '../../shared/simulation/GameMap.ts';
 import { BUILDING_SECONDS } from '../../shared/simulation/tuning.ts';
 import { drawOffers } from '../drawOffer.ts';
 import type { Player } from '../Player.ts';
@@ -10,6 +11,7 @@ import type { Session } from '../Session.ts';
 import type { Phase, PhaseMessage } from './Phase.ts';
 
 export interface BuildingOptions {
+  map: GameMap;
   /** Who gets an Offer. Everyone else in the Session watches. */
   playerIds: readonly PlayerId[];
   /** The Round, with the Items that are already on the Map. */
@@ -87,7 +89,7 @@ export class BuildingPhase implements Phase {
       player.send({ type: 'error', code: 'invalid-message' });
       return;
     }
-    if (!canPlace(this.#session.options.map, this.#items, { type, x, y, rotation })) {
+    if (!canPlace(this.#options.map, this.#items, { type, x, y, rotation })) {
       player.send({ type: 'error', code: 'cells-not-free' });
       return;
     }

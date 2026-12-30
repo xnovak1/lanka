@@ -60,16 +60,18 @@ export class TestRun {
     this.#tokens = tokens;
   }
 
-  /** Starts a Run on this Map, or on the first Map, once these Items are placed. */
+  /** Starts a Run on this Map, or on the Meadow, once these Items are placed. */
   static async start({
     map,
     players: count = 1,
     rounds = 20,
     build,
-  }: { map?: GameMap; players?: number; rounds?: RoundCount; build?: Builds } = {}): Promise<TestRun> {
+    random,
+  }: { map?: GameMap; players?: number; rounds?: RoundCount; build?: Builds; random?: () => number } = {}): Promise<TestRun> {
     const offers = new Map<string, ItemType[]>();
     const server = await TestServer.start({
       ...(map && { map }),
+      ...(random && { random }),
       offerFor: (id) => offers.get(id) ?? ['block', 'block', 'block'],
     });
     const { code, players, ids, tokens } = await server.gather(count);

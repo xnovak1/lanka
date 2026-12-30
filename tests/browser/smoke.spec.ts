@@ -1,15 +1,15 @@
 import type { Page } from '@playwright/test';
 import { PLAYER_COLORS } from '../../src/server/playerColors.ts';
-import { FIRST_MAP } from '../../src/shared/simulation/firstMap.ts';
-import { findColor } from './findColor.ts';
+import { meadow } from '../../src/shared/maps/meadow.ts';
+import { findColor, GAME } from './findColor.ts';
 import { expect, test } from './fixtures.ts';
 
-/** Clicks the middle of a cell of the first Map. */
+/** Clicks the middle of a cell of the Meadow. */
 async function clickCell(page: Page, x: number, y: number): Promise<void> {
-  const map = (await page.locator('canvas').boundingBox())!;
+  const map = (await page.locator(GAME).boundingBox())!;
   const position = [
-    map.x + ((x + 0.5) * map.width) / FIRST_MAP.width,
-    map.y + ((y + 0.5) * map.height) / FIRST_MAP.height,
+    map.x + ((x + 0.5) * map.width) / meadow.width,
+    map.y + ((y + 0.5) * map.height) / meadow.height,
   ] as const;
   await page.mouse.move(...position);
   await page.mouse.click(...position);
@@ -52,11 +52,21 @@ test('two Players meet in a Session and play a Round of a Match', async ({ serve
   await host.getByLabel('Rounds').selectOption('5');
   await expect(friend.getByLabel('Rounds')).toHaveValue('5');
 
+  // Everyone sees which Map the Host chooses.
+  const maps = (page: Page) => page.getByRole('group', { name: 'Map' });
+  await expect(maps(host).locator('canvas')).toHaveCount(7);
+  await expect(maps(friend).getByRole('button', { name: 'Random' })).toBeDisabled();
+  for (const name of ['Random', 'Sun Temple', 'Meadow']) {
+    await maps(host).getByRole('button', { name }).click();
+    await expect(maps(friend).getByRole('button', { name, pressed: true })).toBeVisible();
+    await expect(maps(friend).getByRole('button', { pressed: true })).toHaveCount(1);
+  }
+
   await host.getByRole('button', { name: 'Start the Match' }).click();
-  for (const page of [host, friend]) await expect(page.locator('canvas')).toBeVisible();
+  for (const page of [host, friend]) await expect(page.locator(GAME)).toBeVisible();
 
   // The mute button is beside the Map, so that Items can be placed everywhere on it.
-  const [map, button] = [(await host.locator('canvas').boundingBox())!, (await mute.boundingBox())!];
+  const [map, button] = [(await host.locator(GAME).boundingBox())!, (await mute.boundingBox())!];
   expect(map.x + map.width).toBeLessThanOrEqual(button.x);
   expect(button.x + button.width).toBeLessThanOrEqual(host.viewportSize()!.width);
 
@@ -135,10 +145,10 @@ test('two Players meet in a Session and play a Round of a Match', async ({ serve
   // Opening the link again leads back to the same Player, and the old page gives way.
   const reopened = await host.context().newPage();
   await reopened.goto(link);
-  await expect(reopened.locator('canvas')).toBeVisible();
+  await expect(reopened.locator(GAME)).toBeVisible();
   await expect(host.getByRole('alert')).toContainText('another tab');
   await reopened.reload();
-  await expect(reopened.locator('canvas')).toBeVisible();
+  await expect(reopened.locator(GAME)).toBeVisible();
 
   await server.stop();
   for (const page of [reopened, friend]) {

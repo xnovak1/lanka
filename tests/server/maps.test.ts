@@ -1,0 +1,70 @@
+import { expect, test } from 'vitest';
+import { MAP_IDS, MAPS, type MapId } from '../../src/shared/maps/catalogue.ts';
+import type { Box } from '../../src/shared/simulation/collision.ts';
+import type { GameMap } from '../../src/shared/simulation/GameMap.ts';
+import { findWay } from '../support/findWay.ts';
+
+const at = (x: number, y: number, width = 2, height = 2): Box => ({ x, y, width, height });
+
+/** The ways to the finish that each Map is meant to have, as places on them. */
+const ROUTES: Record<MapId, Record<string, readonly Box[]>> = {
+  meadow: { low: [at(12, 19), at(31, 18)], high: [at(20, 7)] },
+  volcano: {
+    left: [at(7, 16), at(14, 13), at(9, 10), at(16, 7)],
+    middle: [at(21, 16), at(23, 10)],
+    shaft: [at(33, 18), at(33, 12)],
+    right: [at(41, 14), at(38, 11)],
+  },
+  mine: {
+    left: [at(1, 12), at(6, 17), at(2, 22)],
+    'crumbling floors': [at(17, 12), at(23, 17), at(31, 21)],
+    shaft: [at(43, 12), at(38, 22)],
+  },
+  sky: {
+    high: [at(16, 6), at(29, 3)],
+    middle: [at(14, 13), at(28, 11)],
+    low: [at(16, 20), at(28, 19)],
+  },
+  peak: {
+    around: [at(44, 17), at(38, 9), at(20, 9)],
+    high: [at(44, 11), at(33, 6), at(26, 5), at(12, 5)],
+    tunnel: [at(19, 13, 1, 1)],
+  },
+  factory: {
+    low: [at(15, 18), at(25, 18), at(33, 18)],
+    high: [at(14, 10), at(28, 9)],
+  },
+  temple: {
+    left: [at(4, 16), at(8, 7)],
+    right: [at(42, 17), at(38, 7)],
+  },
+};
+
+const routes = MAP_IDS.flatMap((id) => Object.entries(ROUTES[id]).map(([route, places]) => [id, route, places] as const));
+
+test.each(routes)('the empty %s can be finished along this route: %s', { timeout: 60_000 }, (id, _route, places) => {
+  const way = findWay(MAPS[id].map, places);
+  expect(way?.seconds).toBeLessThan(14);
+});
+
+test('the tunnel through the peak is a shortcut', { timeout: 60_000 }, () => {
+  const { tunnel, around } = ROUTES.peak;
+  const [short, long] = [tunnel!, around!].map((places) => findWay(MAPS.peak.map, places)!.seconds);
+  expect(short!).toBeLessThan(long! - 2);
+});
+
+test.each(MAP_IDS)('the start and the finish of %s have ground below them, and nothing deadly in their Safe Zones', (id) => {
+  const map: GameMap = MAPS[id].map;
+  const isGround = (x: number, y: number) =>
+    map.terrain.some((box) => x >= box.x && x < box.x + box.width && y === box.y);
+  for (const { x, y, width, height } of [map.start, map.finish]) {
+    for (let i = x; i < x + width; i++) expect(isGround(i, y + height)).toBe(true);
+  }
+  for (const { x, y, width, reach } of map.presses) {
+    for (const zone of map.safeZones) {
+      expect(x + width <= zone.x || x >= zone.x + zone.width || y + reach <= zone.y || y >= zone.y + zone.height).toBe(true);
+    }
+  }
+  // All of them fill the same window.
+  expect([map.width, map.height]).toEqual([48, 27]);
+});

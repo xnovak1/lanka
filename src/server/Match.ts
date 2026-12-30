@@ -1,10 +1,12 @@
 import { explodeBombs } from '../shared/items/bombs.ts';
 import type { PlacedItem } from '../shared/items/Item.ts';
-import { SCENERIES, type PhaseView, type PlayerId, type RoundCount, type RoundView, type Scenery, type Standing } from '../shared/protocol.ts';
+import { MAPS, type MapId } from '../shared/maps/catalogue.ts';
+import { SCENERIES, type PhaseView, type PlayerId, type RoundView, type Scenery, type Standing } from '../shared/protocol.ts';
+import type { GameMap } from '../shared/simulation/GameMap.ts';
 import type { RunState } from '../shared/simulation/run.ts';
 import { FINAL_SECONDS, SCORES_SECONDS } from '../shared/simulation/tuning.ts';
 import { BuildingPhase } from './phases/BuildingPhase.ts';
-import { LobbyPhase } from './phases/LobbyPhase.ts';
+import { LobbyPhase, type MatchSettings } from './phases/LobbyPhase.ts';
 import { ResultsPhase } from './phases/ResultsPhase.ts';
 import { RunPhase, type RunOptions } from './phases/RunPhase.ts';
 import { rank, scoreRun } from './scoring.ts';
@@ -14,7 +16,9 @@ import { firstOf, isSuddenDeathOver, rankWinnersFirst, suddenDeathWinners } from
 /** Holds what lasts for a whole Match, and decides which phase follows which. */
 export class Match {
   readonly #session: Session;
-  readonly #rounds: RoundCount;
+  readonly #settings: MatchSettings;
+  readonly #mapId: MapId;
+  readonly #map: GameMap;
   readonly #scenery: Scenery;
   readonly #points = new Map<PlayerId, number>();
   /** Stay on the Map from Round to Round. */
@@ -25,9 +29,11 @@ export class Match {
   /** Whether nobody finished the Run before, so that a way through may have to be opened. */
   #needsBombs = false;
 
-  constructor(session: Session, rounds: RoundCount) {
+  constructor(session: Session, settings: MatchSettings, mapId: MapId) {
     this.#session = session;
-    this.#rounds = rounds;
+    this.#settings = settings;
+    this.#mapId = mapId;
+    this.#map = session.options.map ?? MAPS[mapId].map;
     this.#scenery = SCENERIES[Math.floor(session.options.random() * SCENERIES.length)]!;
   }
 
@@ -36,12 +42,13 @@ export class Match {
     this.#inRound = this.#session.players.map((player) => player.id);
     this.#session.enter(
       new BuildingPhase(this.#session, {
+        map: this.#map,
         playerIds: this.#inRound,
         view: this.#view(),
         offersBomb: this.#needsBombs,
         ended: (items) =>
           this.#session.moveOn(() => {
-            this.#items = explodeBombs(this.#session.options.map, items);
+            this.#items = explodeBombs(this.#map, items);
             this.#startRun();
           }),
       }),
@@ -72,11 +79,12 @@ export class Match {
   }
 
   /** Every Run of the Match starts here, so that Sudden Death has the same Map and Items as the others. */
-  #enterRun({ suddenDeath, ended, ...options }: Omit<RunOptions, 'view'> & { suddenDeath?: true }): void {
+  #enterRun({ suddenDeath, ended, ...options }: Omit<RunOptions, 'map' | 'view'> & { suddenDeath?: true }): void {
     const view = { name: 'run' as const, ...this.#view(), ...(suddenDeath && { suddenDeath }) };
     this.#session.enter(
       new RunPhase(this.#session, {
         ...options,
+        map: this.#map,
         view,
         ended: (state) => this.#session.moveOn(() => ended(state)),
       }),
@@ -96,7 +104,7 @@ export class Match {
         this.#session,
         { name: 'scores', ...this.#view(), scores },
         SCORES_SECONDS,
-        () => this.#session.moveOn(() => (this.#round < this.#rounds ? this.startRound() : this.#endMatch())),
+        () => this.#session.moveOn(() => (this.#round < this.#settings.rounds ? this.startRound() : this.#endMatch())),
       ),
     );
   }
@@ -108,20 +116,21 @@ export class Match {
     else this.#showFinal({ standings: rankWinnersFirst(standings, first) });
   }
 
-  #showFinal(results: Omit<Extract<PhaseView, { name: 'final' }>, 'name' | 'scenery'>): void {
-    const view = { name: 'final' as const, scenery: this.#scenery, ...results };
+  #showFinal(results: Omit<Extract<PhaseView, { name: 'final' }>, 'name' | 'map' | 'scenery'>): void {
+    const view = { name: 'final' as const, map: this.#mapId, scenery: this.#scenery, ...results };
     this.#session.enter(
       new ResultsPhase(this.#session, view, FINAL_SECONDS, () =>
         this.#session.moveOn(() => {
           this.#session.releasePlaces();
-          this.#session.enter(new LobbyPhase(this.#session, this.#rounds));
+          this.#session.enter(new LobbyPhase(this.#session, this.#settings, this.#mapId));
         }),
       ),
     );
   }
 
   #view(): RoundView {
-    return { round: this.#round, rounds: this.#rounds, items: this.#items, scenery: this.#scenery };
+    const { rounds } = this.#settings;
+    return { round: this.#round, rounds, items: this.#items, map: this.#mapId, scenery: this.#scenery };
   }
 
   #standings(): Standing[] {

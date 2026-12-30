@@ -1,15 +1,17 @@
 import type { GameMap } from '../../../shared/simulation/GameMap.ts';
 import { CELL } from '../cells.ts';
+import type { TerrainLook } from '../looks/Look.ts';
 import { type Art, chance, dither } from './Art.ts';
 import { P } from './palette.ts';
 
 /** Size of the lumps of earth, before they are moved around. */
 const LUMP = 7;
-const DIRT = [P.earth1, P.earth2, P.earth3, P.earth4];
-const STONE = [P.stone0, P.stone1, P.stone2, P.stone3];
+/** Size of a hewn block. Every other row is shifted by half of its width. */
+const BRICK = { width: 16, height: 8 };
 
-/** Rocky earth under a thick turf. Only blades of grass and roots stick out of the cells. */
-export function paintTerrain(art: Art, { terrain, width, height }: GameMap): void {
+/** Solid ground under its cover. Only plants, roots and icicles stick out of the cells. */
+export function paintTerrain(art: Art, { terrain, width, height }: GameMap, look: TerrainLook): void {
+  const { cover, coverHeight, isCoverUneven } = look;
   const cells = new Set(terrain.flatMap((box) => Array.from({ length: box.width }, (_, i) => `${box.x + i},${box.y}`)));
   // Beyond the edges it goes on.
   const solids = Array.from({ length: height + 2 }, (_, y) =>
@@ -32,7 +34,7 @@ export function paintTerrain(art: Art, { terrain, width, height }: GameMap): voi
       const up = distance(x, y, 0, -1, 90);
       const [left, right] = [distance(x, y, -1, 0, 3), distance(x, y, 1, 0, 3)];
       const down = distance(x, y, 0, 1, 3);
-      const turf = 4 + Math.floor(chance(x >> 1, 9) * 3) + (chance(x >> 2, 8) < 0.3 ? 3 : 0);
+      const turf = coverHeight + (isCoverUneven ? Math.floor(chance(x >> 1, 9) * 3) + (chance(x >> 2, 8) < 0.3 ? 3 : 0) : 0);
       if (up < turf && up < 90) {
         const isEdge = left === 0 || right === 0;
         const light = 1 - up / turf;
@@ -41,11 +43,11 @@ export function paintTerrain(art: Art, { terrain, width, height }: GameMap): voi
           y,
           up === 0
             ? isEdge
-              ? P.leaf2
-              : chance(x >> 1, y, 3) < 0.65 ? P.leaf4 : P.leaf3
+              ? cover[2]!
+              : chance(x >> 1, y, 3) < 0.65 ? cover[4]! : cover[3]!
             : isEdge
-              ? P.leaf0
-              : up === turf - 1 ? P.leaf0 : light > 0.62 ? P.leaf3 : dither(x, y, light * 1.6 - 0.1) ? P.leaf2 : P.leaf1,
+              ? cover[0]!
+              : up === turf - 1 ? cover[0]! : light > 0.62 ? cover[3]! : dither(x, y, light * 1.6 - 0.1) ? cover[2]! : cover[1]!,
         );
         continue;
       }
@@ -53,13 +55,34 @@ export function paintTerrain(art: Art, { terrain, width, height }: GameMap): voi
         art.dot(x, y, P.ink);
         continue;
       }
-      art.dot(x, y, earthAt(x, y, up, turf, left === 1 || right === 1, down === 1));
+      art.dot(x, y, groundAt(x, y, up - turf, left === 1 || right === 1, down === 1, look));
     }
   }
-  paintEdges(art, isSolid);
+  if (look.edges === 'plants') paintPlants(art, isSolid, look);
+  if (look.edges === 'icicles') paintIcicles(art, isSolid);
 }
 
-function earthAt(x: number, y: number, up: number, turf: number, isSide: boolean, isBottom: boolean): number {
+/** `depth` is how many pixels below the cover this is. */
+function groundAt(x: number, y: number, depth: number, isSide: boolean, isBottom: boolean, { pattern, rock, vein }: TerrainLook): number {
+  const { seed, relief } = { lumps: lumpAt, bricks: brickAt, plates: plateAt }[pattern](x, y);
+  const isVein = seed > (depth > 50 ? 0.965 : 0.92);
+  let level = relief;
+  // Darker further down, and right below the cover.
+  if (level > 0 && dither(x, y, depth / 95)) level--;
+  if (level > 0 && dither(x, y, (depth - 60) / 60)) level--;
+  if (depth < 2) level = 0;
+  if (isBottom || isSide) level = Math.max(0, level - 1);
+  if (isVein) return vein[level]!;
+  return level === 0 && depth > 40 && dither(x, y, depth / 120) ? rock[0]! : rock[level + 1]!;
+}
+
+/** What a pixel is part of, as a random number, and how much light it gets, from 0 for a gap to 3. */
+interface Relief {
+  readonly seed: number;
+  readonly relief: number;
+}
+
+function lumpAt(x: number, y: number): Relief {
   // Which lump this belongs to, and how close the next one is.
   const [column, row] = [Math.floor(x / LUMP), Math.floor(y / LUMP)];
   let [first, second, offsetX, offsetY, seed] = [99, 99, 0, 0, 0];
@@ -71,23 +94,48 @@ function earthAt(x: number, y: number, up: number, turf: number, isSide: boolean
       else if (away < second) second = away;
     }
   }
-  const depth = up - turf;
-  const isStone = seed > (depth > 50 ? 0.965 : 0.92);
-  const colors = isStone ? STONE : DIRT;
   const slope = offsetX * 0.6 + offsetY;
-  let level = slope < -2.2 ? 3 : slope > 2.4 ? 1 : 2;
-  if (second - first < 0.9) level = 0;
-  // Darker further down, and right below the turf.
-  if (level > 0 && dither(x, y, depth / 95)) level--;
-  if (level > 0 && dither(x, y, (depth - 60) / 60)) level--;
-  if (depth < 2) level = 0;
-  if (isBottom || isSide) level = Math.max(0, level - 1);
-  if (level === 0) return isStone ? P.stone0 : depth > 40 && dither(x, y, depth / 120) ? P.earth0 : P.earth1;
-  return colors[level]!;
+  return { seed, relief: second - first < 0.9 ? 0 : slope < -2.2 ? 3 : slope > 2.4 ? 1 : 2 };
 }
 
-/** Grass above, and roots below. */
-function paintEdges(art: Art, isSolid: (x: number, y: number) => boolean): void {
+function brickAt(x: number, y: number): Relief {
+  const row = Math.floor(y / BRICK.height);
+  const shifted = x + (row % 2) * (BRICK.width / 2);
+  const [column, inX, inY] = [Math.floor(shifted / BRICK.width), shifted % BRICK.width, y % BRICK.height];
+  const seed = chance(column, row, 3);
+  if (inX === 0 || inY === 0) return { seed: 0, relief: 0 };
+  if (inX === 1 || inY === 1) return { seed, relief: 3 };
+  const isWorn = chance(x, y, 4) < 0.07;
+  return { seed, relief: isWorn || inX === BRICK.width - 1 || inY === BRICK.height - 1 ? 1 : 2 };
+}
+
+/** Steel plates of one cell each, with a rivet in every corner. */
+function plateAt(x: number, y: number): Relief {
+  const [inX, inY] = [x % CELL, y % CELL];
+  const seed = chance(Math.floor(x / CELL), Math.floor(y / CELL), 3);
+  const last = CELL - 1;
+  if (inX === last || inY === last) return { seed: 0, relief: 0 };
+  if (inX === 0 || inY === 0) return { seed, relief: 3 };
+  const isRivet = (at: number) => at === 3 || at === last - 4;
+  if (isRivet(inX) && isRivet(inY)) return { seed, relief: 3 };
+  if (isRivet(inX - 1) && isRivet(inY - 1)) return { seed, relief: 0 };
+  return { seed, relief: inX === last - 1 || inY === last - 1 ? 1 : 2 };
+}
+
+/** They hang from the underside of the ground, like the ones of an Item with ice. */
+function paintIcicles(art: Art, isSolid: (x: number, y: number) => boolean): void {
+  for (let y = CELL; y < art.height - 1; y += CELL) {
+    for (let x = 1; x < art.width - 1; x++) {
+      if (!isSolid(x, y - 1) || isSolid(x, y)) continue;
+      const part = x % 4;
+      const length = part === 3 ? 0 : Math.round(chance(x >> 2, y, 5) * 6) - (part === 1 ? 0 : 2);
+      for (let i = 0; i < length; i++) art.dot(x, y + i, i === length - 1 ? P.ice1 : part === 0 ? P.white : P.ice2);
+    }
+  }
+}
+
+/** Grass and flowers above, and roots below. */
+function paintPlants(art: Art, isSolid: (x: number, y: number) => boolean, { cover, rock }: TerrainLook): void {
   for (let y = 1; y < art.height - 1; y++) {
     if (y % CELL !== 0) continue;
     for (let x = 1; x < art.width - 1; x++) {
@@ -95,19 +143,19 @@ function paintEdges(art: Art, isSolid: (x: number, y: number) => boolean): void 
       if (!above && below) {
         const luck = chance(x, y, 5);
         if (luck < 0.24) {
-          art.dot(x, y - 1, P.leaf3);
-          if (luck < 0.1) art.dot(x, y - 2, luck < 0.05 ? P.leaf4 : P.leaf2);
+          art.dot(x, y - 1, cover[3]!);
+          if (luck < 0.1) art.dot(x, y - 2, luck < 0.05 ? cover[4]! : cover[2]!);
         } else if (luck > 0.986 && isSolid(x + 1, y) && isSolid(x - 1, y)) {
           // A flower.
-          art.dot(x, y - 1, P.leaf1);
-          art.dot(x, y - 2, P.leaf2);
+          art.dot(x, y - 1, cover[1]!);
+          art.dot(x, y - 2, cover[2]!);
           const petals = chance(x, y, 6) < 0.5 ? P.cream : P.violet2;
           for (const [dx, dy] of [[-1, -4], [1, -4], [0, -5], [0, -3]] as const) art.dot(x + dx, y + dy, petals);
           art.dot(x, y - 4, P.gold);
         }
       } else if (above && !below && chance(x, y, 7) < 0.13) {
         const length = 2 + Math.floor(chance(x, y, 8) * 5);
-        for (let i = 0; i < length; i++) art.dot(x + (i > 2 && chance(x, i) < 0.5 ? 1 : 0), y + i, i === length - 1 ? P.earth2 : P.earth1);
+        for (let i = 0; i < length; i++) art.dot(x + (i > 2 && chance(x, i) < 0.5 ? 1 : 0), y + i, i === length - 1 ? rock[2]! : rock[1]!);
       }
     }
   }

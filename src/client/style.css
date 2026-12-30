@@ -273,11 +273,14 @@ button:disabled {
   gap: 9.6px;
 }
 
-.lobby .columns {
+.lobby .present {
+  margin-bottom: 20px;
+}
+
+.lobby .players {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 28px;
-  margin-bottom: 28px;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  column-gap: 28px;
 }
 
 .players {
@@ -316,7 +319,7 @@ button:disabled {
 
 .controls {
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: auto 1fr auto 1fr;
   gap: 8px 16px;
   margin: 0;
 }
@@ -329,31 +332,88 @@ button:disabled {
   margin: 0;
 }
 
-.lobby .rounds {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 16px;
+.maps {
+  margin-bottom: 20px;
 }
 
-.lobby .rounds label {
+.maps .cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  gap: 16px;
+}
+
+.maps button {
+  display: grid;
+  gap: 2px;
+  padding: 8px 8px 12px;
+  background: #5a4394;
+  color: var(--cream);
+  --top: #7a62b8;
+  --bottom: #3a2a68;
+}
+
+/* Everyone can see the choice, but only the Host can change it. */
+.maps button:disabled {
+  opacity: 0.55;
+}
+
+.maps button[aria-pressed='true'] {
+  opacity: 1;
+  background: var(--gold);
+  color: var(--ink);
+  --top: #fffbd8;
+  --bottom: #e08a2e;
+}
+
+.maps .picture {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: #140e26;
+  color: var(--gold);
+  font-size: calc(2 * var(--large));
+  line-height: 0.8;
+  box-shadow: 0 0 0 2px var(--ink);
+}
+
+.maps canvas {
+  display: block;
+  width: 100%;
+}
+
+.maps .description {
+  margin: 14px 0 0;
+  color: var(--dim);
+}
+
+.lobby .begin {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 28px;
+}
+
+.lobby .begin label {
   margin: 0;
 }
 
-.lobby .rounds select {
+.lobby .begin select {
   min-width: 88px;
 }
 
-.lobby .rounds select:disabled {
+.lobby .begin select:disabled {
   opacity: 1;
   background: transparent;
 }
 
-.lobby > button {
-  width: 100%;
+.lobby .begin > button {
+  flex: 1;
 }
 
-.lobby > .waiting {
+.lobby .begin > .waiting {
+  flex: 1;
   margin: 0;
   text-align: center;
 }
@@ -393,6 +453,21 @@ button:disabled {
   height: 100%;
 }
 
+@media (max-width: 760px) {
+  .controls {
+    grid-template-columns: auto 1fr;
+  }
+
+  .maps .cards {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .lobby .begin > .waiting {
+    flex-basis: 100%;
+  }
+}
+
 /* The Map stays usable below it. */
 .hud {
   position: absolute;
@@ -417,6 +492,10 @@ button:disabled {
   display: flex;
   align-items: center;
   gap: 16px;
+}
+
+.hud .map {
+  color: var(--dim);
 }
 
 .hud .countdown {

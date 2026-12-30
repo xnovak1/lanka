@@ -1,3 +1,4 @@
+import { MAPS } from '../../shared/maps/catalogue.ts';
 import type { PlayerId, ServerMessage, SessionView } from '../../shared/protocol.ts';
 import { element } from '../element.ts';
 
@@ -29,9 +30,10 @@ export interface Hud {
 /** What a Player needs to know during a Round, above the Map. */
 export function createHud(playerId: PlayerId): Hud {
   const round = element('span', { className: 'round' });
+  const map = element('span', { className: 'map' });
   const countdown = element('span', { className: 'countdown', role: 'timer' });
   const outcome = element('p', { className: 'outcome pill', role: 'status' });
-  const root = element('div', { className: 'hud' }, element('div', { className: 'bar pill' }, round, countdown), outcome);
+  const root = element('div', { className: 'hud' }, element('div', { className: 'bar pill' }, map, round, countdown), outcome);
 
   const showSeconds = (seconds: number) => {
     setText(countdown, String(seconds));
@@ -58,6 +60,7 @@ export function createHud(playerId: PlayerId): Hud {
       countdown.hidden = phase.name !== 'building';
       if (phase.name === 'building') countDown(phase.msLeft);
       if (phase.name === 'run' || phase.name === 'building') {
+        map.textContent = MAPS[phase.map].name;
         isLastRound = phase.round === phase.rounds;
         round.textContent = isSuddenDeath ? 'Sudden Death' : `Round ${phase.round} of ${phase.rounds}`;
       } else outcome.textContent = '';

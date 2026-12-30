@@ -2,6 +2,8 @@ import { SAW_TURN_STEPS } from '../../shared/items/definitions/saw.ts';
 import { fireAt } from '../../shared/items/definitions/fireplace.ts';
 import type { PlacedItem } from '../../shared/items/Item.ts';
 import type { PlayerId } from '../../shared/protocol.ts';
+import type { GameMap } from '../../shared/simulation/GameMap.ts';
+import { lavaAt, pressAt, type Press } from '../../shared/simulation/machines.ts';
 import type { Body } from '../../shared/simulation/movement.ts';
 import type { Outcome, Runner, RunState, World } from '../../shared/simulation/run.ts';
 import { LASER, STEPS_PER_SECOND } from '../../shared/simulation/tuning.ts';
@@ -17,7 +19,9 @@ export type RunEvent =
   /** Every saw on the Map reached an end of its track. */
   | { type: 'sawed' }
   /** Every laser on the Map fired. */
-  | { type: 'fired' };
+  | { type: 'fired' }
+  /** A press of the Map hit the ground. */
+  | { type: 'stamped'; press: Press };
 
 /** A jump changes the speed by more than this at once, in cells per second. Fans and gravity take longer. */
 const JUMP_CHANGE = 5;
@@ -31,7 +35,7 @@ const LASER_STEPS = LASER.everySeconds * STEPS_PER_SECOND;
  * sounds and effects match what the Player sees. Create a new one for every Run.
  */
 export class RunEvents {
-  readonly #mapHeight: number;
+  readonly #map: GameMap;
   readonly #springs: readonly PlacedItem[];
   readonly #hasFire: boolean;
   readonly #hasSaw: boolean;
@@ -40,7 +44,7 @@ export class RunEvents {
   #moment: Pick<RunState, 'step' | 'items'> | undefined;
 
   constructor({ map, items }: Pick<World, 'map' | 'items'>) {
-    this.#mapHeight = map.height;
+    this.#map = map;
     this.#springs = items.filter(({ type }) => type === 'spring');
     this.#hasFire = items.some(({ type }) => type === 'fireplace');
     this.#hasSaw = items.some(({ type }) => type === 'saw');
@@ -64,9 +68,9 @@ export class RunEvents {
     return events;
   }
 
-  #causeOf({ trapOwnerIds }: Outcome, { y }: Body): 'trap' | 'pit' | 'disconnected' {
+  #causeOf({ step, trapOwnerIds }: Outcome, { y }: Body): 'trap' | 'pit' | 'disconnected' {
     if (trapOwnerIds) return 'trap';
-    return y > this.#mapHeight ? 'pit' : 'disconnected';
+    return y > lavaAt(this.#map, step) ? 'pit' : 'disconnected';
   }
 
   #fromItems(from: Pick<RunState, 'step' | 'items'>, to: Pick<RunState, 'step' | 'items'>): RunEvent[] {
@@ -81,6 +85,10 @@ export class RunEvents {
     const turnsAt = (step: number) => Math.floor(step / SAW_TURN_STEPS);
     if (this.#hasSaw && turnsAt(to.step) > turnsAt(from.step)) events.push({ type: 'sawed' });
     const shotsAt = (step: number) => Math.floor(step / LASER_STEPS);
+    const isDown = (press: Press, step: number) => pressAt(press, step).motion === 'down';
+    for (const press of this.#map.presses) {
+      if (!isDown(press, from.step) && isDown(press, to.step)) events.push({ type: 'stamped', press });
+    }
     if (this.#hasLaser && shotsAt(to.step) > shotsAt(from.step)) events.push({ type: 'fired' });
     return events;
   }

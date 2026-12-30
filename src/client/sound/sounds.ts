@@ -54,6 +54,12 @@ const SOUNDS = {
     volume: 0.45,
     wave: (t) => soft(sweep(170, 420, 0.45, t) + 5 * Math.sin(TURN * 17 * t) * decay(t, 0.2)) * decay(t, 0.16),
   },
+  /** The dull stamp of a heavy press. */
+  press: {
+    seconds: 0.22,
+    volume: 0.3,
+    wave: (t) => Math.sin(sweep(150, 45, 0.22, t)) * decay(t, 0.07) + 0.4 * rumble(t, 2500) * decay(t, 0.025),
+  },
   /** Flames shooting up. */
   fire: {
     seconds: 0.7,

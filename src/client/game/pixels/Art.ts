@@ -49,6 +49,13 @@ export class Art {
     return this.#pixels[y * this.width + x]! !== 0;
   }
 
+  /** The colour of a pixel that has been painted. */
+  colorAt(x: number, y: number): number | undefined {
+    if (!this.has(x, y)) return undefined;
+    const value = this.#pixels[y * this.width + x]!;
+    return ((value & 255) << 16) | (value & 0xff00) | ((value >> 16) & 255);
+  }
+
   rect(x: number, y: number, width: number, height: number, color: number, alpha = 1): void {
     for (let j = y; j < y + height; j++) for (let i = x; i < x + width; i++) this.dot(i, j, color, alpha);
   }

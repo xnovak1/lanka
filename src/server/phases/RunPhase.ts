@@ -1,5 +1,6 @@
 import type { PhaseView, PlayerId } from '../../shared/protocol.ts';
 import { holding, type Buttons } from '../../shared/simulation/buttons.ts';
+import type { GameMap } from '../../shared/simulation/GameMap.ts';
 import { createWorld, isRunOver, startRun, stepRun, type Runner, type RunState, type World } from '../../shared/simulation/run.ts';
 import type { Player } from '../Player.ts';
 import { PlayerInputs } from '../PlayerInputs.ts';
@@ -11,6 +12,7 @@ import type { Phase, PhaseMessage } from './Phase.ts';
 const STEPS_PER_BROADCAST = 2;
 
 export interface RunOptions {
+  map: GameMap;
   /** Who runs. Those who are disconnected count as dead. Everyone else in the Session watches. */
   playerIds: readonly PlayerId[];
   view: Extract<PhaseView, { name: 'run' }>;
@@ -34,7 +36,7 @@ export class RunPhase implements Phase {
   constructor(session: Session, options: RunOptions) {
     this.#session = session;
     this.#options = options;
-    this.#world = createWorld(session.options.map, options.view.items);
+    this.#world = createWorld(options.map, options.view.items);
     this.#state = startRun(this.#world, options.playerIds, options.startTogether);
     for (const id of options.playerIds) this.#inputs.set(id, new PlayerInputs());
     for (const player of session.players) if (!player.isConnected) this.playerLeft(player);
