@@ -54,7 +54,7 @@ tests/
 ├── server/                 # through the WebSocket protocol
 ├── client/                 # prediction under network delay
 ├── browser/                # the smoke test
-└── support/                # TestServer, FakePlayer, ManualClock
+└── support/                # TestServer, TestRun, FakePlayer, ManualClock, and delayedRun for a slow network
 ```
 
 - **New message:** add it to `protocol.ts`; a message from the browser also needs a parser in `parseClientMessage.ts`.

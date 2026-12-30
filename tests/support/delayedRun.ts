@@ -1,5 +1,7 @@
 import { PredictedRunner } from '../../src/client/netcode/PredictedRunner.ts';
 import { blendRunners } from '../../src/client/netcode/blendRunners.ts';
+import { ReplayedRunners } from '../../src/client/netcode/ReplayedRunners.ts';
+import { rideAlong } from '../../src/client/netcode/rideAlong.ts';
 import type { SendAhead } from '../../src/client/netcode/SendAhead.ts';
 import { PlayerInputs } from '../../src/server/PlayerInputs.ts';
 import { holding, type Button } from '../../src/shared/simulation/buttons.ts';
@@ -15,6 +17,8 @@ export interface Shown {
   frame: number;
   step: number;
   body: Body;
+  /** The other Player, if there is one, as her browser draws them. */
+  ben: Body | undefined;
   /** Where the server had her, or will have her, at this step. */
   truth: Body;
 }
@@ -25,12 +29,17 @@ export function delayedRun(options: {
   frames: number;
   /** How many steps a message takes. Asked again for every message, in either direction. */
   delay: () => number;
-  ana(frame: number): Button[];
+  /** What Ana holds, given how she is drawn, once she is. */
+  ana(frame: number, shown?: { body: Body; step: number }): Button[];
+  /** Another Player, who is as close to the server as can be. */
+  ben?(body: Body, step: number): Button[];
   ahead?: SendAhead;
+  /** Changes a state on the server in a way that no browser can know about. */
+  meddle?(state: RunState): RunState;
 }): Shown[] {
-  const { world, frames, delay, ana, ahead } = options;
+  const { world, frames, delay, ana, ben, ahead, meddle = (state: RunState) => state } = options;
   const inputs = new PlayerInputs();
-  const served = [startRun(world, ['ana'])];
+  const served = [startRun(world, ben ? ['ana', 'ben'] : ['ana'])];
   let frame = 0;
   const [toServer, toBrowser] = [new Line(delay), new Line(delay)];
   const own = new PredictedRunner(
@@ -39,18 +48,31 @@ export function delayedRun(options: {
     (step, held) => toServer.send(frame, () => inputs.receive(step, holding(held), served.length - 1)),
     ahead,
   );
+  const others = new ReplayedRunners();
 
   const shown: Omit<Shown, 'truth'>[] = [];
   for (; frame < frames; frame++) {
     for (const line of [toServer, toBrowser]) line.deliver(frame);
-    const state = stepRun(world, served.at(-1)!, { ana: inputs.take(served.length) });
+    const before = served.at(-1)!;
+    const held = {
+      ana: inputs.take(served.length),
+      ...(ben && { ben: holding(ben(before.runners.ben!.body, before.step)) }),
+    };
+    const state = meddle(stepRun(world, before, held));
     served.push(state);
     if (state.step % STEPS_PER_BROADCAST === 0) {
       const [sent, newest] = [JSON.stringify(state), inputs.newest];
-      toBrowser.send(frame, () => own.receive(JSON.parse(sent) as RunState, newest));
+      toBrowser.send(frame, () => {
+        const received = JSON.parse(sent) as RunState;
+        own.receive(received, newest);
+        others.receive(received, toMs(frame));
+      });
     }
-    own.update(1000 / STEPS_PER_SECOND, holding(ana(frame)));
-    if (own.runner) shown.push({ frame, step: own.moment!.step, body: own.runner.body });
+    const drawn = () => own.runner && { body: own.runner.body, step: own.moment!.step };
+    own.update(toMs(1), holding(ana(frame, drawn())));
+    const [now, past] = [drawn(), others.at(toMs(frame))];
+    if (!now || !past) continue;
+    shown.push({ frame, ...now, ben: rideAlong(past.runners, world, past.moment, now.step).ben?.body });
   }
   return shown.flatMap((one) => {
     const [from, to] = [served[Math.floor(one.step)], served[Math.ceil(one.step)]];
@@ -58,6 +80,10 @@ export function delayedRun(options: {
     if (!from || !to) return [];
     return [{ ...one, truth: blendRunners(from.runners.ana!, to.runners.ana!, one.step % 1).body }];
   });
+}
+
+function toMs(steps: number): number {
+  return (steps * 1000) / STEPS_PER_SECOND;
 }
 
 /** The furthest that Ana was drawn from where the server had her. */
