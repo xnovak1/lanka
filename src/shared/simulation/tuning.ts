@@ -70,9 +70,8 @@ export const CRUMBLING_PLATFORM_SECONDS = 0.6;
 export const MOVING_PLATFORM_TRAVEL = 4;
 export const MOVING_PLATFORM_SECONDS = 1.6;
 
-/** How long each part of a Match lasts. */
+/** How long each part of a Match lasts. A Run has no time limit. */
 export const BUILDING_SECONDS = 20;
-export const RUN_SECONDS = 60;
 export const SCORES_SECONDS = 5;
 export const FINAL_SECONDS = 10;
 

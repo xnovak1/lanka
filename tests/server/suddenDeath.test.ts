@@ -98,13 +98,14 @@ test('a Player who finishes after another tied Player has died wins', async () =
   });
 });
 
-test('tied Players share the win if nobody finishes Sudden Death, even if one of them survives', async () => {
+test('tied Players share the win if nobody finishes Sudden Death, even if one of them survives longer', async () => {
   await playMatch(FINISH_OR_PIT, ['left'], ['left']);
   await run.next();
   await run.play(240, ['left']);
   expect(run.outcome(0)).toMatchObject({ type: 'died' });
-  await run.wait(60 * 60 - 242);
   expect(run.outcome(1)).toBeUndefined();
+  await run.play(240, [], ['left']);
+  expect(run.outcome(1)).toMatchObject({ type: 'died' });
   expect(await final()).toEqual({
     suddenDeath: true,
     standings: [
