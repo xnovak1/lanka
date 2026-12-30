@@ -7,6 +7,8 @@ import { FIRE, SAW_SECONDS, STEPS_PER_SECOND } from '../../src/shared/simulation
 import { TestRun } from '../support/TestRun.ts';
 
 /** Items can be placed from x = 3 to 14. Everyone starts at x = 0.5 or slightly beside it. */
+const THERE_AND_BACK = 2 * SAW_SECONDS;
+
 const HALL = drawnMap([
   '..................',
   '..................',
@@ -45,39 +47,39 @@ async function scores(): Promise<RoundScore[]> {
 
 test('a saw leaves its end of the track and comes back to kill who stands there', async () => {
   run = await TestRun.start({ map: HALL, build: [{ item: 'saw', x: 5, y: 5 }] });
-  await waitUntil(SAW_SECONDS * 0.25);
+  await waitUntil(THERE_AND_BACK * 0.25);
   await walkTo(5);
-  await waitUntil(SAW_SECONDS * 0.6);
+  await waitUntil(THERE_AND_BACK * 0.6);
   expect(run.outcome()).toBeUndefined();
-  await waitUntil(SAW_SECONDS);
+  await waitUntil(THERE_AND_BACK);
   expect(run.outcome()).toMatchObject({ type: 'died', trapOwnerIds: [run.ids[0]] });
-  expect(run.outcome()!.step).toBeGreaterThan(SAW_SECONDS * 0.6 * STEPS_PER_SECOND);
+  expect(run.outcome()!.step).toBeGreaterThan(THERE_AND_BACK * 0.6 * STEPS_PER_SECOND);
 });
 
 test('a saw comes all the way to the other end of its track', async () => {
   run = await TestRun.start({ map: HALL, build: [{ item: 'saw', x: 3, y: 4 }] });
   // Crawls below it to the far end, and stands up there.
   await walkTo(6.4, 0, ['crouch']);
-  await waitUntil(SAW_SECONDS * 1.1);
+  await waitUntil(THERE_AND_BACK * 1.1);
   expect(run.outcome()).toBeUndefined();
   await run.play(2);
   expect(run.body().crouched).toBe(false);
-  await waitUntil(SAW_SECONDS * 1.25);
+  await waitUntil(THERE_AND_BACK * 1.25);
   expect(run.outcome()).toBeUndefined();
-  await waitUntil(SAW_SECONDS * 1.5);
+  await waitUntil(THERE_AND_BACK * 1.5);
   expect(run.outcome()).toMatchObject({ type: 'died' });
 });
 
 test('a turned saw moves up and down, and lets Players pass while it is up', async () => {
   run = await TestRun.start({ map: HALL, players: 2, build: [{ item: 'saw', x: 8, y: 2, rotation: 1 }] });
-  await waitUntil(SAW_SECONDS * 0.8);
-  await run.play(SAW_SECONDS * STEPS_PER_SECOND, ['right']);
+  await waitUntil(THERE_AND_BACK * 0.8);
+  await run.play(THERE_AND_BACK * STEPS_PER_SECOND, ['right']);
   expect(run.outcome(0)).toMatchObject({ type: 'finished' });
   expect(run.outcome(1)).toBeUndefined();
 
   // It has come down by the time the second Player gets there.
-  await waitUntil(SAW_SECONDS * 2.2);
-  await run.play(SAW_SECONDS * STEPS_PER_SECOND, [], ['right']);
+  await waitUntil(THERE_AND_BACK * 2.2);
+  await run.play(THERE_AND_BACK * STEPS_PER_SECOND, [], ['right']);
   expect(run.outcome(1)).toMatchObject({ type: 'died', trapOwnerIds: [run.ids[0]] });
   expect(await scores()).toMatchObject([{ kills: 1, gained: 170 }, { gained: 0 }]);
 });
@@ -118,9 +120,9 @@ test('timed Traps start again with every Run', async () => {
   const deaths: (Outcome | undefined)[][] = [];
   for (let round = 1; round <= 2; round++) {
     // The first Player passes below the saw and dies in the fire. The second walks into the saw.
-    await waitUntil(SAW_SECONDS * 0.85);
+    await waitUntil(THERE_AND_BACK * 0.85);
     await run.play(90, ['right']);
-    await waitUntil(SAW_SECONDS * 2.2);
+    await waitUntil(THERE_AND_BACK * 2.2);
     await run.play(90, [], ['right']);
     deaths.push([run.outcome(0), run.outcome(1)]);
     if (round === 1) await run.next();
