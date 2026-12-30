@@ -2,12 +2,10 @@ import type Phaser from 'phaser';
 import type { Moment } from '../../../shared/items/Item.ts';
 import type { Surroundings } from './Surroundings.ts';
 
-/** For what depends on where the Item is. Both containers have (0, 0) at the top left corner of the Map. */
+/** For what depends on where the Item is. */
 export interface Place extends Surroundings {
-  /** In front of what is in the figure. */
+  /** In front of what is in the figure, with (0, 0) at the top left corner of the Map. */
   readonly onMap: Phaser.GameObjects.Container;
-  /** Behind all Items. */
-  readonly behindOnMap: Phaser.GameObjects.Container;
 }
 
 /**

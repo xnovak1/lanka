@@ -59,7 +59,7 @@ export interface ItemDefinition<State = unknown> {
   /** A few words for the Offer. */
   readonly description: string;
   readonly category: 'trap' | 'helper' | 'platform' | 'bomb';
-  /** The cells it takes up, unturned. */
+  /** The cells it takes up, unturned. Something firm leaves those free that its `solids` don't touch. */
   readonly size: Size;
   /** In how many directions it can be turned. A half turn of something with 2 looks the same again. */
   readonly rotations: 1 | 2 | 4;

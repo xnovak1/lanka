@@ -84,7 +84,7 @@ describe('the way of a bolt', () => {
   });
 
   test('ends at stairs, where the bolt meets the first step that is high enough', () => {
-    expect(corners(item('laser', 5, 4, 1), item('stairs', 9, 4))).toEqual([[6, 4.5], [10, 4.5]]);
+    expect(corners(item('laser', 5, 4, 1), item('stairs', 9, 2))).toEqual([[6, 4.5], [10, 4.5]]);
   });
 });
 
