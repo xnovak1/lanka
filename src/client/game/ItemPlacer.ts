@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { definitionOf, type ItemType } from '../../shared/items/catalogue.ts';
 import { COMBOS, findCombos, type Combo } from '../../shared/items/combos/catalogue.ts';
 import type { PlacedItem, Rotation } from '../../shared/items/Item.ts';
-import { canPlace, footprint, onMap, type Placement } from '../../shared/items/placing.ts';
+import { canPlace, footprint, onMap, spaceOf, type Placement } from '../../shared/items/placing.ts';
 import { linkPortals } from '../../shared/items/portals.ts';
 import type { Box } from '../../shared/simulation/collision.ts';
 import type { GameMap } from '../../shared/simulation/GameMap.ts';
@@ -113,7 +113,11 @@ export class ItemPlacer {
     const g = this.#scene.add.graphics();
     for (const box of definitionOf(placement).reach ?? []) outline(g, onMap(placement, box), color, 0.15, 2);
     const cells = footprint(placement);
-    outline(g, cells, color, 0.35, 3);
+    outline(g, cells, color, 0, 3);
+    g.fillStyle(color, 0.35);
+    for (const { x, y, width, height } of spaceOf(placement)) {
+      g.fillRect(x * CELL_SIZE, y * CELL_SIZE, width * CELL_SIZE, height * CELL_SIZE);
+    }
 
     const all = this.#with(placement);
     const item = all.at(-1)!;

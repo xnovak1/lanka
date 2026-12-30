@@ -4,8 +4,8 @@ import { FIRE, STEPS_PER_SECOND } from '../../../shared/simulation/tuning.ts';
 import { CELL_SIZE } from '../cells.ts';
 import { ItemFigure } from './ItemFigure.ts';
 
-/** Three screen pixels per pixel of the art, or two for whatever would be too wide for its card. */
-const scaleOf = (width: number) => (width > 3 ? 1 : 1.5);
+/** Three screen pixels per pixel of the art, or two or one for whatever would be too large for its card. */
+const scaleOf = (width: number, height: number) => (height > 3 ? 0.5 : width > 3 || height > 2 ? 1 : 1.5);
 /** Pixels around the cells, for whatever sticks out. */
 const MARGIN = 6;
 /** A step at which an Item shows better what it does than at the start of a Run. */
@@ -17,7 +17,7 @@ const POSES: Partial<Record<ItemType, number>> = {
 export function takeItemPictures(scene: Phaser.Scene, taken: (type: ItemType, url: string) => void): void {
   for (const type of ITEM_TYPES) {
     const { width, height } = ITEMS[type].size;
-    const scale = scaleOf(width);
+    const scale = scaleOf(width, height);
     const [w, h] = [width * CELL_SIZE * scale + 2 * MARGIN, height * CELL_SIZE * scale + 2 * MARGIN];
     const texture = scene.textures.addDynamicTexture(`picture-${type}`, w, h);
     if (!texture) continue;

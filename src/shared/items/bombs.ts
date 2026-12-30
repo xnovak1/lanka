@@ -3,7 +3,7 @@ import type { GameMap } from '../simulation/GameMap.ts';
 import { definitionOf } from './catalogue.ts';
 import { hasSupport } from './coatings.ts';
 import type { PlacedItem } from './Item.ts';
-import { footprint, onMap } from './placing.ts';
+import { onMap, spaceOf } from './placing.ts';
 import { linkPortals } from './portals.ts';
 
 /** The areas that the Bombs among these Items clear. */
@@ -19,7 +19,7 @@ export function blastAreas(items: readonly PlacedItem[]): Box[] {
  */
 export function explodeBombs(map: GameMap, items: readonly PlacedItem[]): readonly PlacedItem[] {
   const areas = blastAreas(items);
-  const left = items.filter((item) => !isBomb(item) && !areas.some((area) => boxesOverlap(area, footprint(item))));
+  const left = items.filter((item) => !isBomb(item) && !areas.some((area) => spaceOf(item).some((part) => boxesOverlap(area, part))));
   return linkPortals(left.filter((item) => !definitionOf(item).isCoating || hasSupport(map, left, item)));
 }
 

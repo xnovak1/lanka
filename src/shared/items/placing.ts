@@ -7,7 +7,7 @@ import type { PlacedItem, Rotation } from './Item.ts';
 /** An Item somewhere, whether it has been placed or is only being considered. */
 export type Placement = Pick<PlacedItem, 'type' | 'x' | 'y' | 'rotation' | 'exit'>;
 
-/** The cells an Item takes up. */
+/** The rectangle of cells that an Item fits into. See `spaceOf` for what it takes up of them. */
 export function footprint(item: Placement): Box {
   return onMap(item, { x: 0, y: 0, ...definitionOf(item).size });
 }
@@ -34,14 +34,21 @@ function turn(box: Box, rotation: Rotation, width: number, height: number): Box 
   }
 }
 
+/** What nothing else can be placed on: all of its cells, or only the solid parts of something firm. */
+export function spaceOf(item: Placement): Box[] {
+  const solids = firmSolidsOf(item);
+  return solids.length > 0 ? solids : [footprint(item)];
+}
+
+function firmSolidsOf(item: Placement): Box[] {
+  const { isFirm, solids } = definitionOf(item);
+  // Being firm, it is the same at every moment.
+  return isFirm && solids ? solids({ step: 0, state: undefined }).map((box) => onMap(item, box)) : [];
+}
+
 /** Everything on the Map that stays solid and in its place for a whole Run. */
 export function firmSolids(map: GameMap, items: readonly Placement[]): Box[] {
-  const ofItems = items.flatMap((item) => {
-    const { isFirm, solids } = definitionOf(item);
-    // Being firm, it is the same at every moment.
-    return isFirm && solids ? solids({ step: 0, state: undefined }).map((box) => onMap(item, box)) : [];
-  });
-  return [...map.terrain, ...ofItems];
+  return [...map.terrain, ...items.flatMap(firmSolidsOf)];
 }
 
 /**
@@ -59,9 +66,9 @@ function reachesSafeZone({ safeZones }: GameMap, placement: Placement): boolean 
  * honey need something to lie on instead of free cells.
  */
 export function canPlace(map: GameMap, items: readonly Placement[], placement: Placement): boolean {
-  const cells = footprint(placement);
-  const isBlocked = (box: Box) => boxesOverlap(cells, box);
-  if (!contains({ x: 0, y: 0, width: map.width, height: map.height }, cells)) return false;
+  const space = spaceOf(placement);
+  const isBlocked = (box: Box) => space.some((part) => boxesOverlap(part, box));
+  if (!contains({ x: 0, y: 0, width: map.width, height: map.height }, footprint(placement))) return false;
   if (map.safeZones.some(isBlocked)) return false;
   const { category, isCoating } = definitionOf(placement);
   if (isCoating) {
@@ -72,5 +79,5 @@ export function canPlace(map: GameMap, items: readonly Placement[], placement: P
   if (map.terrain.some(isBlocked)) return false;
   if (reachesSafeZone(map, placement)) return false;
   // Bombs go over other Items, because they are meant to remove them.
-  return category === 'bomb' || !items.some((item) => !definitionOf(item).isCoating && isBlocked(footprint(item)));
+  return category === 'bomb' || !items.some((item) => !definitionOf(item).isCoating && spaceOf(item).some(isBlocked));
 }
