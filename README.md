@@ -83,7 +83,25 @@ One container serves the page and the WebSocket on port 3000, with a health chec
 
 1. In Coolify, add a resource from this Git repository and choose **Docker Compose** as the build pack. The file is `/compose.yaml`.
 2. Set the domain of the `lanka` service with the container's port, for example `https://lanka.example.com:3000`. Players open it without the port. Coolify's proxy provides HTTPS and passes WebSockets through.
-3. Deploy.
+3. Turn off **Auto Deploy** in the resource's advanced settings, so that nothing is deployed before its checks pass.
+4. Deploy once by hand. After that, GitHub Actions deploys every merge.
+
+### Automatic deployment
+
+On every push to `main`, [`deploy.yml`](.github/workflows/deploy.yml) runs all checks of [`ci.yml`](.github/workflows/ci.yml) again, tells Coolify to deploy, waits until it has finished, and checks that the page and `/health` answer. It can also be started by hand from the Actions tab.
+
+In GitHub, create the environment `production` (Settings → Environments) with:
+
+| Kind | Name | Value |
+| --- | --- | --- |
+| Variable | `COOLIFY_URL` | the address of Coolify, such as `https://coolify.example.com` |
+| Variable | `COOLIFY_RESOURCE_UUID` | the UUID of the resource, from its address in Coolify |
+| Variable | `APP_URL` | the public address of the game, without the port; without it, the final check is skipped |
+| Secret | `COOLIFY_TOKEN` | a Coolify API token with the `deploy` permission; the API must be enabled in Coolify's settings |
+
+Label a pull request `skip-deploy` before merging it to leave production as it is, for example while friends are playing.
+
+### Running it
 
 Run only one instance: Sessions live in its memory. A redeploy therefore ends every Session, and connected Players are told so.
 

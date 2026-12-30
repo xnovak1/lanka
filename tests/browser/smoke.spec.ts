@@ -16,7 +16,9 @@ async function clickCell(page: Page, x: number, y: number): Promise<void> {
 }
 
 test('two Players meet in a Session and play a Round of a Match', async ({ server, openPage }) => {
-  const host = await openPage();
+  // Two games at once are too slow with WebGL on GitHub's machines. The other tests do use it.
+  const open = (url?: string) => openPage(url, { webGL: false });
+  const host = await open();
   // Silence is remembered on the next visit.
   const mute = host.getByRole('button', { name: 'Mute' });
   await expect(mute).toHaveAttribute('aria-pressed', 'false');
@@ -34,7 +36,7 @@ test('two Players meet in a Session and play a Round of a Match', async ({ serve
   await expect(host.getByRole('listitem')).toHaveText(['<b>Ana</b>HostYou']);
 
   const link = await host.getByLabel('Link to this Session').inputValue();
-  const friend = await openPage(link);
+  const friend = await open(link);
   await friend.getByLabel('Your name').fill('<B>ana</B>');
   await friend.getByRole('button', { name: 'Join' }).click();
   await expect(friend.getByRole('alert')).toContainText('already has that name');
