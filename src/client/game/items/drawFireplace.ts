@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { fireAt } from '../../../shared/items/definitions/fireplace.ts';
 import { CELL_SIZE, DANGER, INK } from '../cells.ts';
 import type { Drawing } from './Drawing.ts';
+import { FLAME, spark } from './fire.ts';
 
 const MIDDLE = CELL_SIZE / 2;
 const BOTTOM = 2 * CELL_SIZE;
@@ -25,7 +26,7 @@ export const drawFireplace: Drawing = (scene, figure) => {
     const fire = fireAt(step);
     if (fire === 'burning') return burn(flames, step);
     // A trace of how high the flames will reach.
-    flame(flames, 0xf4511e, 0.3, 26, HEIGHT, 0);
+    flame(flames, FLAME.orange, 0.3, 26, HEIGHT, 0);
     if (fire === 'warning') warn(flames, step);
   };
 };
@@ -34,21 +35,20 @@ function burn(g: Phaser.GameObjects.Graphics, step: number): void {
   const flicker = Math.sin(step * 0.55);
   const sway = Math.sin(step * 0.31) * 3;
   flame(g, INK, 1, 31, HEIGHT, sway);
-  flame(g, 0xf4511e, 1, 26, HEIGHT - 5, sway);
-  flame(g, 0xffa726, 1, 18, HEIGHT * 0.66 + flicker * 3, -sway);
-  flame(g, 0xfff3a8, 1, 9, HEIGHT * 0.36 - flicker * 2, sway);
+  flame(g, FLAME.orange, 1, 26, HEIGHT - 5, sway);
+  flame(g, FLAME.amber, 1, 18, HEIGHT * 0.66 + flicker * 3, -sway);
+  flame(g, FLAME.pale, 1, 9, HEIGHT * 0.36 - flicker * 2, sway);
 }
 
 function warn(g: Phaser.GameObjects.Graphics, step: number): void {
   const flicker = Math.sin(step * 0.9);
   flame(g, INK, 1, 24, 16 + flicker * 2, 0);
-  flame(g, 0xffa726, 1, 18, 12 + flicker * 2, 0);
+  flame(g, FLAME.amber, 1, 18, 12 + flicker * 2, 0);
   for (let i = 0; i < 4; i++) {
     const risen = (step / 24 + i / 4) % 1;
     const x = MIDDLE + Math.sin(i * 2.4 + risen * 4) * 9;
     const y = LOGS - 8 - risen * (HEIGHT - 14);
-    g.fillStyle(INK).fillCircle(x, y, 4 - risen * 1.5);
-    g.fillStyle(0xffd54f).fillCircle(x, y, 2.6 - risen * 1.2);
+    spark(g, x, y, 4 - risen * 1.5, 2.6 - risen * 1.2);
   }
 }
 
