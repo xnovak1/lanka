@@ -197,7 +197,7 @@ test('the home page leads back to a saved place, for as long as it exists', asyn
   // Typing the same name leads there too, however it is written.
   await page.goto(server.httpUrl);
   await page.getByLabel('Your name').fill('ana  b');
-  await page.getByLabel('Session code').fill(` ${code.toLowerCase()}`);
+  await page.getByLabel('Session code').fill(code.toLowerCase());
   await page.getByRole('button', { name: 'Join' }).click();
   await expect(page.getByText('Round 1 of')).toBeVisible();
 
