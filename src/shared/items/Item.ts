@@ -77,6 +77,8 @@ export interface ItemDefinition<State = unknown> {
   readonly isMirror?: true;
   /** Whether it takes up no cells, but lies on something firm. See `coatingPieces`. */
   readonly isCoating?: true;
+  /** How many there can be on the Map at once. Nobody is offered another one then. */
+  readonly maxOnMap?: number;
   /** What flies out of the side it faces. It kills until something solid stops it, see `projectiles.ts`. */
   readonly fires?: ProjectileType;
   /** Touching this kills. */

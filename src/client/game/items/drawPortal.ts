@@ -7,15 +7,12 @@ const [WIDTH, HEIGHT] = [CELL, 2 * CELL];
 const FRAMES = 8;
 const STEPS_PER_FRAME = 5;
 const ARMS = 2;
-/** One for each pair, so that everyone sees which ends belong together. None is red, which is for Traps. */
-const COLORS = [P.violet1, P.ember3, P.teal2, 0xff7ad1, P.ice1, P.leaf3];
 
 /** An oval ring with a whirl inside. It is grey and still while it leads nowhere. */
-export const drawPortal: Drawing = (scene, figure, _, { pair = 0 }) => {
-  const index = pair === null ? 'alone' : pair % COLORS.length;
-  const color = index === 'alone' ? P.stone2 : COLORS[index]!;
+export const drawPortal: Drawing = (scene, figure, _, { isLinked = true }) => {
+  const color = isLinked ? P.violet1 : P.stone2;
   const [dark, light] = [mix(color, P.ink, 0.65), mix(color, P.white, 0.6)];
-  const whirl = frames(scene, `portal-${index}`, FRAMES, WIDTH, HEIGHT, (art, frame) => {
+  const whirl = frames(scene, `portal-${isLinked}`, FRAMES, WIDTH, HEIGHT, (art, frame) => {
     art.fill((x, y) => {
       const [dx, dy] = [(x - (WIDTH - 1) / 2) / (WIDTH / 2), (y - (HEIGHT - 1) / 2) / (HEIGHT / 2)];
       const distance = Math.hypot(dx, dy);
@@ -30,6 +27,6 @@ export const drawPortal: Drawing = (scene, figure, _, { pair = 0 }) => {
   });
   const image = picture(scene, whirl[0]!);
   figure.add(image);
-  if (pair === null) return;
+  if (!isLinked) return;
   return ({ step }) => image.setTexture(whirl[Math.floor(step / STEPS_PER_FRAME) % FRAMES]!);
 };
