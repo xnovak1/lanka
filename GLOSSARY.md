@@ -48,6 +48,10 @@ _Avoid_: Overtime, tiebreak
 The original level: its terrain, pit, start, finish and **Safe Zones**, without any **Items**.
 _Avoid_: Level, stage
 
+**Scenery**:
+What is behind the **Map**: day, dusk or night. It is chosen at random for each **Match** and has no effect on play.
+_Avoid_: Background, theme
+
 **Safe Zone**:
 An area around the start or finish where no **Item** may be placed, and into which no **Trap**, **Platform** or **Combo** may reach.
 

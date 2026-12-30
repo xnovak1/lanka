@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import type { Scenery } from '../../shared/protocol.ts';
 import type { GameMap } from '../../shared/simulation/GameMap.ts';
 import { CELL } from './cells.ts';
 import { type Art, dither, frames, picture, texture } from './pixels/Art.ts';
@@ -11,9 +12,9 @@ const LAVA_FRAME_MS = 170;
 const FLAG_FRAMES = 4;
 
 /** Draws the scenery, the pit, the start, the finish and the terrain. Only the lava and the flags move. */
-export function drawMap(scene: Phaser.Scene, map: GameMap): void {
+export function drawMap(scene: Phaser.Scene, map: GameMap, scenery: Scenery): void {
   const [width, height] = [map.width * CELL, map.height * CELL];
-  picture(scene, texture(scene, 'scenery', width, height, paintScenery));
+  picture(scene, texture(scene, 'scenery', width, height, (art) => paintScenery(art, scenery)));
   const lavaFrames = frames(scene, 'lava', LAVA_FRAMES, width, LAVA_HEIGHT, paintLava);
   const lava = picture(scene, lavaFrames[0]!, 0, height - LAVA_HEIGHT);
 

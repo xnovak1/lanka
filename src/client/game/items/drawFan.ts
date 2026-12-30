@@ -27,10 +27,12 @@ export const drawFan: Drawing = (scene, figure, background) => {
   const stream = texture(scene, 'stream', CELL, height, (art) => {
     art.fill((x, y) => (dither(x, y, 0.12 + (y / height) * 0.5) ? P.teal3 : undefined), 0.4);
   });
-  const gust = texture(scene, 'gust', 4, 13, (art) => {
-    art.rows(['.WW', 'W..', 'W..', 'W..', 'W..', 'W..', 'W..', 'W..', '...', 'W..'], { W: P.white }, 0, 1);
+  const gust = texture(scene, 'gust', 5, 13, (art) => {
+    art.rows(['.WW', 'W..', 'W..', 'W..', 'W..', 'W..', 'W..', 'W..', '...', 'W..'], { W: P.white }, 1, 1);
+    // Otherwise it would be lost in a bright sky.
+    art.outline(P.teal1);
   });
-  const streaks = STREAKS.map(([x]) => picture(scene, gust, x));
+  const streaks = STREAKS.map(([x]) => picture(scene, gust, x - 1));
 
   const bodies = frames(scene, 'fan', FRAMES, CELL, CELL, (art, frame) => {
     const last = CELL - 1;

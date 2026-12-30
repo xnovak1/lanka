@@ -85,7 +85,9 @@ export class RoundScene extends Phaser.Scene {
   create(): void {
     this.#sounds = new GameSounds(this.sound, this.cache);
     this.#sounds.mute(this.#isMuted);
-    drawMap(this, FIRST_MAP);
+    const { phase } = this.#session;
+    // Only the Lobby has none, and it isn't shown here.
+    if ('scenery' in phase) drawMap(this, FIRST_MAP, phase.scenery);
     this.#guides = drawBuildingGuides(this, FIRST_MAP);
     this.#items = new ItemFigures(this, FIRST_MAP);
     this.#placer = new ItemPlacer(this, {
