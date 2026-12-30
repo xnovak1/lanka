@@ -1,4 +1,6 @@
-import type { ClientMessage, ErrorCode, PhaseView, PlayerId, ServerMessage, SessionView } from '../shared/protocol.ts';
+import type { ClientMessage, EntryMessage, ErrorCode, PhaseView, PlayerId, ServerMessage, SessionView } from '../shared/protocol.ts';
+import { cleanName, isSameName } from '../shared/playerName.ts';
+import { cleanCode } from '../shared/sessionCode.ts';
 import {
   CONNECTION_FAILED,
   ERROR_MESSAGES,
@@ -8,10 +10,10 @@ import {
   SERVER_CLOSING,
   SESSION_GONE,
 } from './messages.ts';
-import { forgetPlace, isSameCode, savedPlace, savePlace, type Place } from './savedPlace.ts';
-import { gameScreen } from './screens/gameScreen.ts';
+import { forgetPlace, savedPlace, savePlace, type Place } from './savedPlace.ts';
 import { homeScreen, type HomeScreen } from './screens/homeScreen.ts';
 import { lobbyScreen } from './screens/lobbyScreen.ts';
+import { matchScreen } from './screens/matchScreen.ts';
 import { muteButton } from './screens/muteButton.ts';
 import { reconnecting } from './screens/reconnecting.ts';
 import type { Screen, ScreenFactory } from './screens/Screen.ts';
@@ -21,10 +23,10 @@ import { linkedCode, sessionLink } from './sessionLink.ts';
 /** Which screen shows each phase. Phases that share a screen keep it as the Session moves on. */
 const screenFor: Record<PhaseView['name'], ScreenFactory> = {
   lobby: lobbyScreen,
-  building: gameScreen,
-  run: gameScreen,
-  scores: gameScreen,
-  final: gameScreen,
+  building: matchScreen,
+  run: matchScreen,
+  scores: matchScreen,
+  final: matchScreen,
 };
 
 /** How long to wait before each attempt to reconnect. The last one repeats. */
@@ -46,7 +48,7 @@ function showHome(message = ''): void {
   closeScreen();
   connection?.close();
   connection = undefined;
-  home = homeScreen({ code: linkedCode(), message, enter });
+  home = homeScreen({ code: linkedCode(), message, enter, savedPlace, returnTo });
   app.replaceChildren(home.root);
 }
 
@@ -63,15 +65,21 @@ function leaveForGood(message: string): void {
 }
 
 /** Whoever types the name and code of a place that this browser has gets it back. */
-function enter(message: ClientMessage): void {
+function enter(message: EntryMessage): void {
   const saved = savedPlace();
   const isReturn =
     message.type === 'join' &&
     saved !== undefined &&
-    isSameCode(message.code, saved.code) &&
-    message.name.trim().toLowerCase() === saved.name.toLowerCase();
-  place = isReturn ? saved : undefined;
-  connect().send(place ? { type: 'rejoin', code: place.code, token: place.token } : message);
+    cleanCode(message.code) === saved.code &&
+    isSameName(cleanName(message.name), saved.name);
+  if (isReturn) return returnTo(saved);
+  place = undefined;
+  connect().send(message);
+}
+
+function returnTo(saved: Place): void {
+  place = saved;
+  connect().send({ type: 'rejoin', code: saved.code, token: saved.token });
 }
 
 function showSession(session: SessionView): void {
@@ -84,7 +92,8 @@ function showSession(session: SessionView): void {
   home = undefined;
   // The screen may outlive the connection. What the Player does meanwhile is lost.
   const send = (message: ClientMessage) => connection?.send(message);
-  const screen = factory({ playerId, session, send });
+  const roundTrip = () => connection?.roundTrip;
+  const screen = factory({ playerId, session, send, roundTrip });
   current = { factory, screen };
   app.replaceChildren(screen.root);
 }
@@ -156,7 +165,7 @@ function tryToReturn(): void {
   if (!returning || !place || connection) return;
   clearTimeout(returning.timer);
   returning.attempts++;
-  connect().send({ type: 'rejoin', code: place.code, token: place.token });
+  returnTo(place);
 }
 
 function stopReturning(): void {
@@ -169,7 +178,7 @@ window.addEventListener('online', tryToReturn);
 
 document.body.append(muteButton());
 place = savedPlace();
-if (place && isSameCode(place.code, linkedCode())) {
+if (place && place.code === cleanCode(linkedCode())) {
   startReturning(RETURNING);
   tryToReturn();
 } else {

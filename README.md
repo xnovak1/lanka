@@ -17,7 +17,7 @@ Set `PORT` to use another port. To play with yourself, open the Session's link i
 
 ```sh
 npm run typecheck
-npm test                # fake Players against a real server, over WebSocket
+npm test                # fake Players against a real server, and the browser's prediction
 npm run test:browser    # builds the client, then plays in two real pages
 ```
 
@@ -46,22 +46,23 @@ src/
     ├── main.ts             # picks the screen for the current phase, and reconnects
     ├── savedPlace.ts       # remembers the secret token that leads back to a Session
     ├── screens/            # HTML screens, and the one that holds the game
-    ├── netcode/            # predicts the own Player, and replays the others smoothly
+    ├── netcode/            # predicts the own Player, as far ahead as the measured delay asks for,
+    │                       # and replays the others smoothly
     ├── sound/              # every sound, made in code, and the mute button's memory
     └── game/               # Phaser scenes and drawing, with one file per Item in items/
 tests/
 ├── server/                 # through the WebSocket protocol
 ├── client/                 # prediction under network delay
 ├── browser/                # the smoke test
-└── support/                # TestServer, FakePlayer, ManualClock
+└── support/                # TestServer, TestRun, FakePlayer, ManualClock, and delayedRun for a slow network
 ```
 
 - **New message:** add it to `protocol.ts`; a message from the browser also needs a parser in `parseClientMessage.ts`.
-- **Disconnecting:** during a Match a Player keeps their place, marked `away`, until the Lobby. A phase handles this in `playerLeft` and `playerReturned`. The token of a Player goes to themselves only, never into a view or a log.
+- **Disconnecting:** during a Match a Player keeps their place, marked `away`, until the Lobby. A phase handles this in `playerLeft` and `playerReturned`. With nobody connected, a Match waits at the end of the phase (`session.moveOn`). The token of a Player goes to themselves only, never into a view or a log.
 - **New phase:** add its view to `PhaseView`, a file in `server/phases/`, its place in `Match.ts`, and its screen to `screenFor` in `client/main.ts`.
 - **New Item:** describe it in `shared/items/definitions/` and list it in `catalogue.ts`, then draw it in `client/game/items/` and list it in `drawings.ts`. The Building Phase, placing and scoring need no change.
 - **New Combo:** describe it in `shared/items/combos/` and list it in the `catalogue.ts` there, then draw it in `client/game/items/` and list it in `comboDrawings.ts`. Finding its parts, the preview and sharing the points need no change.
-- **New sound:** describe its wave in `client/sound/sounds.ts`, and play it in `RunScene`. `RunEvents` tells what has just happened in a Run.
+- **New sound:** describe its wave in `client/sound/sounds.ts`, and play it in `RoundScene`. `RunEvents` tells what has just happened in a Run.
 - **Simulation:** the browser repeats every step the server takes, so a step may depend only on its arguments. Avoid functions like `Math.sin`, whose results can differ between browsers.
 - **Testing a Run:** `TestRun` starts one on a Map drawn in the test, with the Items the test asks for, and plays it in steps.
 - Node runs the TypeScript directly, so imports need their `.ts` extension, and syntax that generates code, such as `enum`, is not available.

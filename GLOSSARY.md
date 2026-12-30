@@ -49,7 +49,7 @@ The original level: its terrain, pit, start, finish and **Safe Zones**, without 
 _Avoid_: Level, stage
 
 **Safe Zone**:
-An area around the start or finish where no **Item** may be placed, and into which no **Trap** or **Platform** may reach.
+An area around the start or finish where no **Item** may be placed, and into which no **Trap**, **Platform** or **Combo** may reach.
 
 **Item**:
 Anything a **Player** can place during a **Building Phase**: a **Trap**, a **Helper**, a **Platform** or a **Bomb**.

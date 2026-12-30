@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, test } from 'vitest';
-import type { RoundScore } from '../../src/shared/protocol.ts';
 import { drawnMap } from '../../src/shared/simulation/GameMap.ts';
 import { TestRun } from '../support/TestRun.ts';
 
@@ -23,11 +22,8 @@ afterEach(() => run.server.stop());
 
 /** Lets the Run end and returns [kills, gained] of every Player. */
 async function scores(): Promise<[number, number][]> {
-  await run.wait(3600);
-  const { phase } = await run.players[0]!.session(({ phase }) => phase.name === 'scores');
-  if (phase.name !== 'scores') throw new Error('Unreachable');
-  const byId = new Map(phase.scores.map((score: RoundScore) => [score.player.id, score]));
-  return run.ids.map((id) => [byId.get(id)!.kills, byId.get(id)!.gained]);
+  await run.finish();
+  return (await run.scores()).map(({ kills, gained }) => [kills, gained]);
 }
 
 /** The highest the first Player gets while time passes, in cells above the floor. */

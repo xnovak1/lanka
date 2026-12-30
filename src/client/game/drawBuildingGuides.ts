@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import type { GameMap } from '../../shared/simulation/GameMap.ts';
 import { CELL_SIZE } from './cells.ts';
+import { mapLabel } from './mapLabel.ts';
 
 const SAFE = 0x1f7a4d;
 /** Pixels between the stripes of a Safe Zone. */
@@ -29,17 +30,7 @@ export function drawBuildingGuides(scene: Phaser.Scene, map: GameMap): Phaser.Ga
       );
     }
     g.lineStyle(3, SAFE, 0.9).strokeRect(x, y, w, h);
-    return scene.add
-      .text(x + w / 2, y - 4, 'Safe Zone', {
-        fontFamily: '"Trebuchet MS", sans-serif',
-        fontSize: 18,
-        fontStyle: 'bold',
-        color: '#1f7a4d',
-        stroke: '#fffdf6',
-        strokeThickness: 5,
-        resolution: 2,
-      })
-      .setOrigin(0.5, 1);
+    return mapLabel(scene, x + w / 2, y - 4, 'Safe Zone', { color: '#1f7a4d', size: 18 }).setOrigin(0.5, 1);
   });
   return scene.add.container(0, 0, [g, ...labels]).setDepth(5);
 }

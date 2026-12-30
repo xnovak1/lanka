@@ -6,12 +6,12 @@ import {
   type ServerMessage,
   type SessionView,
 } from '../shared/protocol.ts';
+import { isSameName } from '../shared/playerName.ts';
 import type { GameOptions } from './GameOptions.ts';
 import { LobbyPhase } from './phases/LobbyPhase.ts';
 import type { Phase, PhaseMessage } from './phases/Phase.ts';
 import { Player, type PlayerLink } from './Player.ts';
 import { PLAYER_COLORS } from './playerColors.ts';
-import { isSameName } from './playerName.ts';
 
 /** How long a Session waits for someone to come back once nobody is connected. */
 const EMPTY_MINUTES = 3;
@@ -31,6 +31,8 @@ export class Session {
   readonly #ended: () => void;
   #hasEnded = false;
   #cancelEnd: (() => void) | undefined;
+  /** What follows the current phase, while that waits for somebody to be there. */
+  #next: (() => void) | undefined;
 
   /** `ended` is called when nobody has been connected for a few minutes. */
   constructor(code: string, options: GameOptions, ended: () => void) {
@@ -41,6 +43,11 @@ export class Session {
 
   get hostId(): PlayerId {
     return this.#hostId;
+  }
+
+  /** Everyone who is connected. */
+  get present(): Player[] {
+    return this.players.filter((player) => player.isConnected);
   }
 
   /** Adds a Player and tells everyone, or returns why that isn't possible. */
@@ -57,6 +64,7 @@ export class Session {
   /** Gives the Player with this token back to a new connection, or returns why that isn't possible. */
   rejoin(token: string, link: PlayerLink): Player | ErrorCode {
     const player = this.players.find((one) => one.token === token);
+    const phase = this.#phase;
     if (player?.isConnected) {
       player.connect(link);
       this.#welcome(player);
@@ -71,7 +79,8 @@ export class Session {
       this.#arrive(returned, link);
       return returned;
     }
-    this.#phase.playerReturned?.(player);
+    // If their return has begun a new phase, that already knows they are here.
+    if (phase === this.#phase) phase.playerReturned?.(player);
     return player;
   }
 
@@ -80,7 +89,7 @@ export class Session {
     if (this.#hasEnded) return;
     player.disconnect();
     if (this.#phase.view().name === 'lobby') this.releasePlaces();
-    const present = this.players.filter((one) => one.isConnected);
+    const { present } = this;
     if (present.length === 0) {
       this.#cancelEnd = this.options.clock.setTimeout(() => {
         this.end();
@@ -109,6 +118,16 @@ export class Session {
 
   handle(player: Player, message: PhaseMessage): void {
     if (!this.#hasEnded) this.#phase.handle(player, message);
+  }
+
+  /**
+   * Ends the current phase, and calls `next` to enter the one after it. With nobody connected, that waits
+   * until somebody is, so that a Match isn't lost while everyone is away.
+   */
+  moveOn(next: () => void): void {
+    this.#phase.stop?.();
+    if (this.present.length > 0) next();
+    else this.#next = next;
   }
 
   enter(phase: Phase): void {
@@ -160,6 +179,9 @@ export class Session {
     if (!host?.isConnected) this.#hostId = player.id;
     this.#welcome(player);
     this.broadcastSession(player);
+    const next = this.#next;
+    this.#next = undefined;
+    next?.();
   }
 
   #welcome(player: Player): void {

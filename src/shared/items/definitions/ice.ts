@@ -1,10 +1,6 @@
-import { boxesOverlap } from '../../simulation/collision.ts';
-import { bodyBox } from '../../simulation/movement.ts';
+import { standsOn } from '../../simulation/carrying.ts';
 import type { ItemDefinition } from '../Item.ts';
 import { footprint } from '../placing.ts';
-
-/** How far below the feet the ground still counts as stood on. */
-const SOLE = 0.01;
 
 export const ice: ItemDefinition = {
   name: 'Ice',
@@ -13,9 +9,5 @@ export const ice: ItemDefinition = {
   size: { width: 3, height: 1 },
   rotations: 1,
   solids: () => [{ x: 0, y: 0, width: 3, height: 1 }],
-  affect(body, item) {
-    if (!body.grounded) return body;
-    const soles = { ...bodyBox(body), y: body.y, height: SOLE };
-    return boxesOverlap(soles, footprint(item)) ? { ...body, slippery: true } : body;
-  },
+  affect: (body, item) => (standsOn(body, footprint(item)) ? { ...body, slippery: true } : body),
 };

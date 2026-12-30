@@ -1,6 +1,6 @@
 import type { PlayerId } from '../../shared/protocol.ts';
 import { ride } from '../../shared/simulation/carrying.ts';
-import { followSolids, type Runner, type RunState, type World } from '../../shared/simulation/run.ts';
+import { followSolids, type ItemsMoment, type Runner, type World } from '../../shared/simulation/run.ts';
 
 /**
  * Keeps the other Players on the moving Items they stand on. They are drawn as they were at `past`, but
@@ -9,7 +9,7 @@ import { followSolids, type Runner, type RunState, type World } from '../../shar
 export function rideAlong(
   runners: Readonly<Record<PlayerId, Runner>>,
   world: World,
-  past: Pick<RunState, 'step' | 'items'>,
+  past: ItemsMoment,
   itemStep: number,
 ): Record<PlayerId, Runner> {
   const solids = followSolids(world, past.items, past.step, itemStep);

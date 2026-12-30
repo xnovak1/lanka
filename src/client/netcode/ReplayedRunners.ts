@@ -1,5 +1,5 @@
 import type { PlayerId } from '../../shared/protocol.ts';
-import type { Runner, RunState } from '../../shared/simulation/run.ts';
+import type { ItemsMoment, Runner, RunState } from '../../shared/simulation/run.ts';
 import { STEPS_PER_SECOND } from '../../shared/simulation/tuning.ts';
 import { blendRunners } from './blendRunners.ts';
 
@@ -25,18 +25,16 @@ export class ReplayedRunners {
     else this.#offset += (measured - this.#offset) * TRUST;
   }
 
-  /** The Items as they were when the others were where `at` draws them. */
-  momentAt(now: number): Pick<RunState, 'step' | 'items'> | undefined {
+  /** The others and the Items, both as they were at the same moment. Undefined before the first state. */
+  at(now: number): { moment: ItemsMoment; runners: Readonly<Record<PlayerId, Runner>> } | undefined {
     const latest = this.#states.at(-1);
     if (!latest || this.#offset === undefined) return undefined;
     const step = Math.max(0, Math.min(latest.step, toSteps(now) + this.#offset - STEPS_BEHIND));
-    return { step, items: (this.#states.find((state) => state.step >= step) ?? latest).items };
+    const { items } = this.#states.find((state) => state.step >= step) ?? latest;
+    return { moment: { step, items }, runners: this.#runnersAt(step, latest) };
   }
 
-  at(now: number): Readonly<Record<PlayerId, Runner>> {
-    const latest = this.#states.at(-1);
-    if (!latest || this.#offset === undefined) return {};
-    const step = toSteps(now) + this.#offset - STEPS_BEHIND;
+  #runnersAt(step: number, latest: RunState): Readonly<Record<PlayerId, Runner>> {
     const next = this.#states.findIndex((state) => state.step > step);
     if (next === -1) return latest.runners;
     const to = this.#states[next]!;

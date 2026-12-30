@@ -1,4 +1,5 @@
 import { SAW_SECONDS, STEPS_PER_SECOND } from '../../simulation/tuning.ts';
+import { backAndForth } from '../backAndForth.ts';
 import type { ItemDefinition } from '../Item.ts';
 
 /** How many cells long the track is, with the one the saw is placed on. The blade stays within them. */
@@ -7,13 +8,11 @@ export const SAW_TRACK = 4;
 const BLADE = 0.35;
 
 /** How long the blade takes from one end of the track to the other. */
-export const SAW_TURN_STEPS = (SAW_SECONDS * STEPS_PER_SECOND) / 2;
+export const SAW_TURN_STEPS = SAW_SECONDS * STEPS_PER_SECOND;
 
 /** Where the middle of the blade is along the track, in cells. It slows down at both ends. */
 export function sawAt(step: number): number {
-  const turns = step / (2 * SAW_TURN_STEPS);
-  const there = 1 - Math.abs(1 - 2 * (turns % 1));
-  return 0.5 + (SAW_TRACK - 1) * there * there * (3 - 2 * there);
+  return 0.5 + (SAW_TRACK - 1) * backAndForth(step, SAW_SECONDS);
 }
 
 /** The track leads to the right. Only the cell where it starts has to be free. */

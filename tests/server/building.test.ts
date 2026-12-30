@@ -30,15 +30,11 @@ interface Builder {
 /** Starts a Match and waits until everyone has their Offer. */
 async function startBuilding(count: number, options: Partial<ServerOptions> = {}): Promise<Builder[]> {
   server = await TestServer.start({ map: MAP, ...options });
-  const host = await server.connect();
-  const { playerId, session } = await host.create('Player 1');
-  const joined = [{ player: host, id: playerId }];
-  for (let number = 2; number <= count; number++) {
-    const player = await server.connect();
-    joined.push({ player, id: (await player.join(session.code, `Player ${number}`)).playerId });
-  }
-  host.send({ type: 'start' });
-  return Promise.all(joined.map(async (one) => ({ ...one, offer: (await one.player.next('offer')).items })));
+  const { players, ids } = await server.gather(count);
+  players[0]!.send({ type: 'start' });
+  return Promise.all(
+    players.map(async (player, index) => ({ player, id: ids[index]!, offer: (await player.next('offer')).items })),
+  );
 }
 
 const only = (...items: ItemType[]) => ({ offerFor: () => items });

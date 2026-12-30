@@ -45,6 +45,16 @@ test.each([
   await ana.create('Ana');
 });
 
+test('answers a ping at any time, in a Session or not', async () => {
+  const ana = await server.connect();
+  ana.send({ type: 'ping' });
+  await ana.next('pong');
+  await ana.create('Ana');
+  ana.send({ type: 'ping' });
+  await ana.next('pong');
+  expect(ana.hasUnread('error')).toBe(false);
+});
+
 test('refuses binary messages', async () => {
   const ana = await server.connect();
   ana.sendRaw(Buffer.from('{"type":"create","name":"Ana"}'));
