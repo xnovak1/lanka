@@ -156,16 +156,15 @@ export class RoundScene extends Phaser.Scene {
     const { name } = this.#session.phase;
     // The Items stay where they are behind the final standings.
     if (name !== 'final') this.#items.update(this.#placedItems);
-    const past = this.#others.momentAt(now);
-    const shown = isRunning ? (this.#own.moment ?? past) : this.#latest;
+    const others = this.#others.at(now);
+    const shown = isRunning ? (this.#own.moment ?? others?.moment) : this.#latest;
     this.#items.show(shown);
     this.#guides.setVisible(name === 'building');
     this.#placer!.update(this.#placedItems);
 
     // Once the Run is over, there is nothing left to predict.
     const own = isRunning ? this.#own.runner : this.#latest?.runners[this.#playerId];
-    const others = this.#others.at(now);
-    const onItems = past && shown ? rideAlong(others, this.#world, past, shown.step) : others;
+    const onItems = others && shown && rideAlong(others.runners, this.#world, others.moment, shown.step);
     const runners = { ...onItems, ...(own && { [this.#playerId]: own }) };
     this.#draw(runners, ms);
     for (const event of this.#events.notice(runners, shown)) this.#react(event);

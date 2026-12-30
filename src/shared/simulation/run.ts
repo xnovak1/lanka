@@ -29,6 +29,9 @@ export interface RunState {
   readonly items: Readonly<Record<string, unknown>>;
 }
 
+/** What it takes to draw the Items as they are at one moment of a Run. The step can lie between two whole ones. */
+export type ItemsMoment = Pick<RunState, 'step' | 'items'>;
+
 /** One Player taking part in a Run. */
 export interface Runner {
   readonly body: Body;

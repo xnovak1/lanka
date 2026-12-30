@@ -1,6 +1,6 @@
 import type { PlayerId } from '../../shared/protocol.ts';
 import { BUTTONS, NOTHING_HELD, type Button, type Buttons } from '../../shared/simulation/buttons.ts';
-import { stepRun, type Runner, type RunState, type World } from '../../shared/simulation/run.ts';
+import { stepRun, type ItemsMoment, type Runner, type RunState, type World } from '../../shared/simulation/run.ts';
 import { STEPS_PER_SECOND } from '../../shared/simulation/tuning.ts';
 import { blendRunners, type Position } from './blendRunners.ts';
 import { SendAhead } from './SendAhead.ts';
@@ -100,7 +100,7 @@ export class PredictedRunner {
   }
 
   /** The Items as they should be drawn now, in step with the own Player. */
-  get moment(): Pick<RunState, 'step' | 'items'> | undefined {
+  get moment(): ItemsMoment | undefined {
     if (!this.#current) return undefined;
     const progress = Math.min(1, this.#pending);
     const [from, to] = [this.#previous!.step, this.#current.step];

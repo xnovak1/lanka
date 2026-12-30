@@ -76,9 +76,9 @@ function play(
       });
     }
     own.update(1000 / STEPS_PER_SECOND, holding(own.runner ? ana(own.runner.body, own.moment!.step) : []));
-    const [moment, past] = [own.moment, others.momentAt(now)];
+    const [moment, past] = [own.moment, others.at(now)];
     if (frame >= frames || !moment || !past) continue;
-    const other = rideAlong(others.at(now), world, past, moment.step).ben!.body;
+    const other = rideAlong(past.runners, world, past.moment, moment.step).ben!.body;
     drawn.push({ own: own.runner!.body, other, step: moment.step });
   }
   return drawn.map((shown) => {
