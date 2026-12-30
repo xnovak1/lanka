@@ -1,3 +1,4 @@
+import { axe } from './definitions/axe.ts';
 import { block } from './definitions/block.ts';
 import { bomb } from './definitions/bomb.ts';
 import { conveyorBelt } from './definitions/conveyorBelt.ts';
@@ -19,6 +20,7 @@ import type { ItemDefinition } from './Item.ts';
 
 /** Every type of Item, in alphabetical order. Each also needs a drawing in `client/game/items/drawings.ts`. */
 export const ITEMS = {
+  axe,
   block,
   bomb,
   conveyorBelt,

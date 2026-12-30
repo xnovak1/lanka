@@ -207,6 +207,8 @@ export class RoundScene extends Phaser.Scene {
         return this.#sounds?.play('saw');
       case 'stamped':
         return this.#play('press', event.press.x + event.press.width / 2, 0.5);
+      case 'swung':
+        return this.#sounds?.play('axe');
       case 'fired':
         return this.#sounds?.play('laser');
     }

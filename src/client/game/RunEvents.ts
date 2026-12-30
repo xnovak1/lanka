@@ -1,3 +1,4 @@
+import { AXE_SWING_STEPS } from '../../shared/items/definitions/axe.ts';
 import { isBurning } from '../../shared/items/definitions/flamethrower.ts';
 import { SAW_TURN_STEPS } from '../../shared/items/definitions/saw.ts';
 import type { PlacedItem } from '../../shared/items/Item.ts';
@@ -18,6 +19,8 @@ export type RunEvent =
   | { type: 'ignited' }
   /** Every saw on the Map reached an end of its track. */
   | { type: 'sawed' }
+  /** Every axe on the Map is about to swing through its lowest point. */
+  | { type: 'swung' }
   /** Every laser on the Map fired. */
   | { type: 'fired' }
   /** A press of the Map hit the ground. */
@@ -28,6 +31,8 @@ const JUMP_CHANGE = 5;
 const MIN_JUMP_SPEED = 4;
 /** Steps without a touch after which a spring launches somebody anew. */
 const SPRING_PAUSE = 10;
+/** Steps by which the sound of an axe comes before its lowest point, because it is loudest in the middle. */
+const SWING_LEAD = 12;
 const LASER_STEPS = LASER.everySeconds * STEPS_PER_SECOND;
 
 /**
@@ -39,6 +44,7 @@ export class RunEvents {
   readonly #springs: readonly PlacedItem[];
   readonly #hasFire: boolean;
   readonly #hasSaw: boolean;
+  readonly #hasAxe: boolean;
   readonly #hasLaser: boolean;
   #runners: Readonly<Record<PlayerId, Runner>> = {};
   #moment: Pick<RunState, 'step' | 'items'> | undefined;
@@ -48,6 +54,7 @@ export class RunEvents {
     this.#springs = items.filter(({ type }) => type === 'spring');
     this.#hasFire = items.some(({ type }) => type === 'flamethrower');
     this.#hasSaw = items.some(({ type }) => type === 'saw');
+    this.#hasAxe = items.some(({ type }) => type === 'axe');
     this.#hasLaser = items.some(({ type }) => type === 'laser');
   }
 
@@ -84,11 +91,13 @@ export class RunEvents {
     }
     const turnsAt = (step: number) => Math.floor(step / SAW_TURN_STEPS);
     if (this.#hasSaw && turnsAt(to.step) > turnsAt(from.step)) events.push({ type: 'sawed' });
-    const shotsAt = (step: number) => Math.floor(step / LASER_STEPS);
+    const swingsAt = (step: number) => Math.floor((step + SWING_LEAD) / AXE_SWING_STEPS + 0.5);
+    if (this.#hasAxe && swingsAt(to.step) > swingsAt(from.step)) events.push({ type: 'swung' });
     const isDown = (press: Press, step: number) => pressAt(press, step).motion === 'down';
     for (const press of this.#map.presses) {
       if (!isDown(press, from.step) && isDown(press, to.step)) events.push({ type: 'stamped', press });
     }
+    const shotsAt = (step: number) => Math.floor(step / LASER_STEPS);
     if (this.#hasLaser && shotsAt(to.step) > shotsAt(from.step)) events.push({ type: 'fired' });
     return events;
   }
