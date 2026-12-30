@@ -98,8 +98,9 @@ function instruction(
   if (offer.length === 0) return 'The others are building.';
   if (!isReady) return 'Loading the Map…';
   if (!held) return 'Choose an Item to place on the Map.';
-  const { name, rotations } = definitionOf({ type: held });
+  const { name, rotations, isPair } = definitionOf({ type: held });
   const turning = rotations > 1 ? ' R or right-click rotates it.' : '';
+  if (isPair) return `${name}: click to place one end, and again for the other. Esc to choose again.`;
   return `${name}: click to place it.${turning} Esc to choose again.`;
 }
 

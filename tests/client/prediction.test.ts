@@ -21,6 +21,7 @@ test.each([
   { type: 'spring', x: 8, y: 7, rotation: 0 },
   // On the ground.
   { type: 'ice', x: 8, y: 8, rotation: 0 },
+  { type: 'honey', x: 6, y: 8, rotation: 0 },
 ] as const)('$type moves the own Player before the server answers', (placement) => {
   const sky = Array.from({ length: 7 }, () => '.'.repeat(60));
   const map = drawnMap([...sky, `S${'.'.repeat(58)}F`, '#'.repeat(60)]);
@@ -50,6 +51,7 @@ test.each([
   { type: 'fan', x: 6, y: 8, rotation: 0 },
   { type: 'spring', x: 5, y: 7, rotation: 0 },
   { type: 'ice', x: 4, y: 8, rotation: 0 },
+  { type: 'honey', x: 4, y: 8, rotation: 0 },
 ] as const)('$type turned $rotation times is still predicted exactly after a correction', (placement) => {
   const delay = 6;
   /** By then the browser has found out how far ahead it has to be. */

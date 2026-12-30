@@ -8,7 +8,7 @@ import { LASER, STEPS_PER_SECOND } from '../../shared/simulation/tuning.ts';
 
 /** Something in a Run that is worth a sound or an effect. */
 export type RunEvent =
-  | { type: 'jumped' | 'finished'; playerId: PlayerId; body: Body }
+  | { type: 'jumped' | 'finished' | 'warped'; playerId: PlayerId; body: Body }
   | { type: 'died'; playerId: PlayerId; body: Body; cause: 'trap' | 'pit' | 'disconnected' }
   /** A spring launched somebody. */
   | { type: 'sprang'; item: PlacedItem }
@@ -55,6 +55,7 @@ export class RunEvents {
       if (!before || before.outcome) continue;
       if (outcome?.type === 'finished') events.push({ type: 'finished', playerId, body });
       else if (outcome) events.push({ type: 'died', playerId, body, cause: this.#causeOf(outcome, body) });
+      else if (body.inPortal && !before.body.inPortal) events.push({ type: 'warped', playerId, body });
       else if (hasJumped(before.body, body)) events.push({ type: 'jumped', playerId, body });
     }
     if (moment && this.#moment) events.push(...this.#fromItems(this.#moment, moment));

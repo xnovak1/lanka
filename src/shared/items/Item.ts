@@ -11,6 +11,12 @@ export interface Size {
   readonly height: number;
 }
 
+/** By its top left corner. */
+export interface Cell {
+  readonly x: number;
+  readonly y: number;
+}
+
 /** An Item on the Map. */
 export interface PlacedItem {
   /** Unique within a Match. */
@@ -20,6 +26,8 @@ export interface PlacedItem {
   readonly x: number;
   readonly y: number;
   readonly rotation: Rotation;
+  /** Where the other one of a pair is. It has the same owner. */
+  readonly exit?: Cell;
   readonly ownerId: PlayerId;
 }
 
@@ -67,8 +75,10 @@ export interface ItemDefinition<State = unknown> {
   readonly isFirm?: true;
   /** Whether it reflects Projectiles. It has to be one cell large, see `reflect`. */
   readonly isMirror?: true;
-  /** Whether it takes up no cells, but lies on something firm. See `icePieces`. */
+  /** Whether it takes up no cells, but lies on something firm. See `coatingPieces`. */
   readonly isCoating?: true;
+  /** Whether a Player places two of them at once, each with the place of the other as its `exit`. */
+  readonly isPair?: true;
   /** What flies out of the side it faces. It kills until something solid stops it, see `projectiles.ts`. */
   readonly fires?: ProjectileType;
   /** Touching this kills. */

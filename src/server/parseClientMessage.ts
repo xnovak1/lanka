@@ -1,5 +1,5 @@
 import { ITEMS, type ItemType } from '../shared/items/catalogue.ts';
-import type { Rotation } from '../shared/items/Item.ts';
+import type { Cell, Rotation } from '../shared/items/Item.ts';
 import { ROUND_COUNTS, type ClientMessage } from '../shared/protocol.ts';
 import { BUTTONS, type Button } from '../shared/simulation/buttons.ts';
 
@@ -20,10 +20,13 @@ const parsers: Parsers = {
     return rounds && { type: 'choose-rounds', rounds };
   },
   start: () => ({ type: 'start' }),
-  place: ({ item, x, y, rotation }) =>
-    isItemType(item) && Number.isSafeInteger(x) && Number.isSafeInteger(y) && isRotation(rotation)
-      ? { type: 'place', item, x: x as number, y: y as number, rotation }
-      : undefined,
+  place: ({ item, x, y, rotation, exit }) => {
+    const cell = toCell({ x, y });
+    if (!isItemType(item) || !cell || !isRotation(rotation)) return undefined;
+    if (exit === undefined) return { type: 'place', item, ...cell, rotation };
+    const other = toCell(exit);
+    return other && { type: 'place', item, ...cell, rotation, exit: other };
+  },
   input: ({ step, held }) =>
     Number.isSafeInteger(step) && (step as number) > 0 && isButtons(held)
       ? { type: 'input', step: step as number, held }
@@ -33,6 +36,12 @@ const parsers: Parsers = {
 
 function isItemType(value: unknown): value is ItemType {
   return typeof value === 'string' && Object.hasOwn(ITEMS, value);
+}
+
+function toCell(value: unknown): Cell | undefined {
+  if (typeof value !== 'object' || value === null) return undefined;
+  const { x, y } = value as Fields;
+  return Number.isSafeInteger(x) && Number.isSafeInteger(y) ? { x: x as number, y: y as number } : undefined;
 }
 
 function isRotation(value: unknown): value is Rotation {

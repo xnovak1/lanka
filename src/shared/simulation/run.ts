@@ -1,8 +1,9 @@
 import { definitionOf } from '../items/catalogue.ts';
 import { COMBOS, findCombos, type Combo } from '../items/combos/catalogue.ts';
-import { icePieces, slipOn, type IcePiece } from '../items/ice.ts';
+import { coatingPieces, feelCoatings, type CoatingPiece } from '../items/coatings.ts';
 import type { Moment, PlacedItem } from '../items/Item.ts';
 import { onMap } from '../items/placing.ts';
+import { portalEnds, warp, type PortalEnd } from '../items/portals.ts';
 import { boxesOf, pathOf, stepFlights, type Flight, type Path } from '../items/projectiles.ts';
 import type { PlayerId } from '../protocol.ts';
 import { NOTHING_HELD, type Buttons } from './buttons.ts';
@@ -18,7 +19,9 @@ export interface World {
   /** In the order they were placed. */
   readonly items: readonly PlacedItem[];
   readonly combos: readonly Combo<PlacedItem>[];
-  readonly ice: readonly IcePiece[];
+  /** Ice and honey. */
+  readonly coatings: readonly CoatingPiece[];
+  readonly portals: readonly PortalEnd[];
   /** Where Traps that fire something send it, by their id. */
   readonly paths: ReadonlyMap<string, Path>;
   /** The solid parts of the Map. Items add theirs at every step. */
@@ -70,7 +73,8 @@ export function createWorld(map: GameMap, items: readonly PlacedItem[]): World {
     map,
     items,
     combos: findCombos(items),
-    ice: items.filter((item) => definitionOf(item).isCoating).flatMap((item) => icePieces(map, items, item)),
+    portals: portalEnds(items),
+    coatings: items.filter((item) => definitionOf(item).isCoating).flatMap((item) => coatingPieces(map, items, item)),
     paths: new Map(items.filter((item) => definitionOf(item).fires).map((item) => [item.id, pathOf(map, items, item)])),
     solids: [...map.terrain, ...edges(map)],
   };
@@ -204,7 +208,7 @@ function ownersOf({ parts }: Combo<PlacedItem>): PlayerId[] {
 }
 
 function moveRunner(
-  { items, ice }: World,
+  { items, coatings, portals }: World,
   { body, outcome }: Runner,
   buttons: Buttons,
   solids: readonly Box[],
@@ -217,7 +221,8 @@ function moveRunner(
     (current, item) => definitionOf(item).affect?.(current, item, momentOf(item)) ?? current,
     body,
   );
-  return stepBody(slipOn(affected, ice), buttons, solids);
+  const moved = stepBody(feelCoatings(affected, coatings), buttons, solids);
+  return warp(moved, portals, body.inPortal ?? false);
 }
 
 function outcomeOf(

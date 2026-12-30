@@ -24,6 +24,8 @@ export interface Build {
   x: number;
   y: number;
   rotation?: Rotation;
+  /** Where the other end of a pair goes. */
+  exit?: { x: number; y: number };
 }
 
 /** What each Player places in a Building Phase, in the order they joined. Without one, their Item is lost. */

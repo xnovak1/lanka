@@ -78,8 +78,16 @@ What a **Trap** fires, such as the bolt of a laser. It kills until something sol
 _Avoid_: Bullet, shot
 
 **Path**:
-The way that everything a **Trap** fires takes, around mirrors and up to the first **Item** or terrain that never moves or vanishes.
+The way that everything a **Trap** fires takes, around mirrors, through **Portals**, and up to the first **Item** or terrain that never moves or vanishes.
 _Avoid_: Beam, trajectory
+
+**Portal**:
+A **Helper** with two ends, which one **Player** places together. **Players** and **Projectiles** that go in one end come out of the other.
+_Avoid_: Teleporter
+
+**Coating**:
+A **Helper** that lies on floors and walls that are already there, instead of taking up cells: ice or honey.
+_Avoid_: Layer, glue
 
 **Bomb**:
 An **Item** that removes placed **Items** around it and then disappears.

@@ -1,7 +1,7 @@
 /** The WebSocket protocol: JSON messages, one per frame, tagged by `type`. */
 
 import type { ItemType } from './items/catalogue.ts';
-import type { PlacedItem, Rotation } from './items/Item.ts';
+import type { Cell, PlacedItem, Rotation } from './items/Item.ts';
 import type { Button } from './simulation/buttons.ts';
 import type { RunState } from './simulation/run.ts';
 
@@ -36,8 +36,11 @@ export type ClientMessage =
   /** Only from the Host, in the Lobby. */
   | { type: 'choose-rounds'; rounds: RoundCount }
   | { type: 'start' }
-  /** Places an Item from the Player's Offer. `x` and `y` are its top left cell, however it is turned. */
-  | { type: 'place'; item: ItemType; x: number; y: number; rotation: Rotation }
+  /**
+   * Places an Item from the Player's Offer. `x` and `y` are its top left cell, however it is turned. `exit` is
+   * where the other one goes if it is a pair, and missing otherwise.
+   */
+  | { type: 'place'; item: ItemType; x: number; y: number; rotation: Rotation; exit?: Cell }
   /**
    * From this step of the Run on, the Player holds exactly these buttons, until a later input says
    * otherwise. Browsers send one per step, slightly before the server gets there.

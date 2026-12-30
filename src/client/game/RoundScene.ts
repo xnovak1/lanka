@@ -92,7 +92,7 @@ export class RoundScene extends Phaser.Scene {
     this.#items = new ItemFigures(this, FIRST_MAP);
     this.#placer = new ItemPlacer(this, {
       map: FIRST_MAP,
-      place: ({ type: item, x, y, rotation }) => this.#context.send({ type: 'place', item, x, y, rotation }),
+      place: ({ type: item, ...where }) => this.#context.send({ type: 'place', item, ...where }),
       putBack: this.#context.putBack,
     });
     this.#placer.hold(this.#held);
@@ -186,6 +186,8 @@ export class RoundScene extends Phaser.Scene {
         if (event.cause === 'trap') this.#playFor(event, 'trap');
         return this.#playFor(event, event.cause === 'pit' ? 'fall' : 'death');
       }
+      case 'warped':
+        return this.#playFor(event, 'portal');
       case 'sprang':
         return this.#play('spring', event.item.x, 0.7);
       case 'ignited':

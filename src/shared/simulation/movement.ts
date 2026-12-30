@@ -2,6 +2,7 @@ import type { Buttons } from './buttons.ts';
 import { isFree, moveBox, type Box, type Move } from './collision.ts';
 import {
   AIR_ACCELERATION,
+  BELT_SPEED,
   BODY_HEIGHT,
   BODY_WIDTH,
   CRAWL_SPEED,
@@ -13,6 +14,11 @@ import {
   FAN_SPEED,
   GRAVITY,
   GROUND_ACCELERATION,
+  HONEY_JUMP_SPEED,
+  HONEY_SLIDE_SPEED,
+  HONEY_SLOWDOWN,
+  HONEY_WALL_JUMP_PUSH,
+  HONEY_WALL_JUMP_SPEED,
   ICE_ACCELERATION,
   JUMP_SPEED,
   MAX_FALL_SPEED,
@@ -46,6 +52,8 @@ export interface Body {
   readonly jumpHeld: boolean;
   /** Rising from a spring, which letting go of jump doesn't slow down. */
   readonly launched: boolean;
+  /** Has come through a portal and is still in it, or has not left one since. */
+  readonly inPortal?: boolean;
 
   // Items set these for the one step they are about to change. They are gone after it.
   /** How many more fans blow right than left, and down than up. */
@@ -54,6 +62,14 @@ export interface Body {
   readonly slippery?: boolean;
   /** The sides with a wall without grip, which nobody can hold on to or jump off. */
   readonly icyWalls?: readonly Side[];
+  /** Standing in honey. */
+  readonly sticky?: boolean;
+  /** The sides with honey on the wall. */
+  readonly stickyWalls?: readonly Side[];
+  /** How many more conveyor belts below the Player run right than left. */
+  readonly belt?: number;
+  /** Conveyor belts beside the Player that run up or down. */
+  readonly wallBelts?: readonly { readonly side: Side; readonly y: Side }[];
 }
 
 export function bodyAt(x: number, y: number): Body {
@@ -72,22 +88,24 @@ export function stepBody(body: Body, buttons: Buttons, solids: readonly Box[]): 
   const crouched = buttons.crouch || (body.crouched && !hasRoomToStand(body, solids));
   const box = bodyBox({ ...body, crouched });
   const direction = (Number(buttons.right) - Number(buttons.left)) as Side;
-  const speed = crouched && body.grounded ? CRAWL_SPEED : RUN_SPEED;
+  const speed = (crouched && body.grounded ? CRAWL_SPEED : RUN_SPEED) * (body.sticky ? HONEY_SLOWDOWN : 1);
   const groundAcceleration = body.slippery ? ICE_ACCELERATION : GROUND_ACCELERATION;
   const acceleration = body.grounded ? groundAcceleration : AIR_ACCELERATION;
   // Several fans blow no harder than one, so that a Player can always run against them.
   const windX = Math.sign(body.wind?.x ?? 0);
   const windY = Math.sign(body.wind?.y ?? 0);
   const wall = body.grounded ? 0 : wallBeside(box, direction, solids, body.icyWalls);
+  const isWallSticky = body.stickyWalls?.includes(wall) ?? false;
+  const carried = windX * FAN_SPEED + Math.sign(body.belt ?? 0) * BELT_SPEED;
 
-  let vx = approach(body.vx, direction * speed + windX * FAN_SPEED, acceleration * STEP_SECONDS);
+  let vx = approach(body.vx, direction * speed + carried, acceleration * STEP_SECONDS);
   let vy = body.vy;
   if (buttons.jump && !body.jumpHeld) {
     if (body.grounded) {
-      vy = -JUMP_SPEED;
+      vy = body.sticky ? -HONEY_JUMP_SPEED : -JUMP_SPEED;
     } else if (wall !== 0) {
-      vx = -wall * WALL_JUMP_PUSH;
-      vy = -WALL_JUMP_SPEED;
+      vx = -wall * (isWallSticky ? HONEY_WALL_JUMP_PUSH : WALL_JUMP_PUSH);
+      vy = isWallSticky ? -HONEY_WALL_JUMP_SPEED : -WALL_JUMP_SPEED;
     }
   }
   if (!buttons.jump && !body.launched) vy = Math.max(vy, -RELEASED_JUMP_SPEED);
@@ -97,8 +115,12 @@ export function stepBody(body: Body, buttons: Buttons, solids: readonly Box[]): 
   vy = crouched
     ? Math.min(vy + CROUCHED_GRAVITY * STEP_SECONDS, CROUCHED_MAX_FALL_SPEED)
     : Math.min(vy + GRAVITY * STEP_SECONDS, MAX_FALL_SPEED);
-  const slides = wall !== 0 && wall === direction && vy > 0 && !crouched;
-  if (slides) vy = Math.min(vy, WALL_SLIDE_SPEED);
+  const clings = wall !== 0 && wall === direction && !crouched;
+  const wallBelt = clings ? (body.wallBelts?.find(({ side }) => side === wall)?.y ?? 0) : 0;
+  // A belt that runs up takes them along instead of letting them slide.
+  const slides = clings && (vy > 0 || wallBelt < 0);
+  const slideSpeed = isWallSticky ? HONEY_SLIDE_SPEED : WALL_SLIDE_SPEED;
+  if (slides) vy = Math.min(vy, wallBelt < 0 ? -BELT_SPEED : slideSpeed + wallBelt * BELT_SPEED);
 
   const [dx, dy] = [vx * STEP_SECONDS, vy * STEP_SECONDS];
   const move = body.grounded && vy > 0 ? walk(box, dx, dy, solids) : moveBox(box, dx, dy, solids);

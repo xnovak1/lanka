@@ -49,6 +49,17 @@ export const SPRING_SPEED = 28;
 /** In place of `GROUND_ACCELERATION`. */
 export const ICE_ACCELERATION = 14;
 
+/** What is left of the speed of a Player who walks through honey, and how fast they jump off it: 1.2 cells high. */
+export const HONEY_SLOWDOWN = 0.4;
+export const HONEY_JUMP_SPEED = 12;
+/** The same for a wall with honey. */
+export const HONEY_SLIDE_SPEED = 1;
+export const HONEY_WALL_JUMP_SPEED = 11;
+export const HONEY_WALL_JUMP_PUSH = 6;
+
+/** How fast a conveyor belt runs. Slower than running, so that Players can get ahead against it. */
+export const BELT_SPEED = 5;
+
 /** How many cells around the start and the finish belong to their Safe Zones. */
 export const SAFE_ZONE_MARGIN = 2;
 

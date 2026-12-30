@@ -6,7 +6,7 @@ import { facing, type Direction } from './facing.ts';
 import type { ProjectileType, Rotation } from './Item.ts';
 import { firmSolids, footprint, type Placement } from './placing.ts';
 
-/** A straight part of the way of a Projectile. */
+/** A straight part of the way of a Projectile. After a portal, the next one begins elsewhere. */
 export interface Leg {
   readonly x: number;
   readonly y: number;
@@ -14,7 +14,7 @@ export interface Leg {
   readonly length: number;
 }
 
-/** The way of everything that a Trap fires, around mirrors and up to the first thing that never gives way. */
+/** The way of everything that a Trap fires, around mirrors, through portals, and up to the first thing that never gives way. */
 export type Path = readonly Leg[];
 
 /** One Projectile. Where it is follows from its Path, so it only needs to remember when things happened. */
@@ -41,25 +41,39 @@ export function reflect({ x, y }: Direction, rotation: Rotation): Direction | un
 export function pathOf(map: GameMap, items: readonly Placement[], trap: Placement): Path {
   const { fires } = definitionOf(trap);
   if (!fires) return [];
-  const mirrors = items.filter((item) => definitionOf(item).isMirror);
-  const others = items.filter((item) => !definitionOf(item).isMirror);
   // Whatever hits a mirror turns in the middle of its cell, however much of that is glass.
-  const obstacles = [...firmSolids(map, others), ...mirrors.map(footprint), ...map.safeZones, ...around(map)];
+  const isTurning = (item: Placement) => definitionOf(item).isMirror || item.exit;
+  const turning = items.filter(isTurning);
+  const others = items.filter((item) => !isTurning(item));
+  const obstacles = [...firmSolids(map, others), ...turning.map(footprint), ...map.safeZones, ...around(map)];
 
   const legs: Leg[] = [];
   let direction = facing(trap);
   let x = trap.x + 0.5 + direction.x / 2;
   let y = trap.y + 0.5 + direction.y / 2;
-  // It ends, because a way that came back to a mirror from the same side would lead back out of the Trap.
+  // It ends, because a way that came back to a mirror or portal from the same side would lead back out of the Trap.
   for (;;) {
     const length = freeWay(x, y, direction, fires.width, map.width + map.height, obstacles);
     const [endX, endY] = [x + direction.x * (length + 0.01), y + direction.y * (length + 0.01)];
-    const mirror = mirrors.find((item) => item.x === Math.floor(endX) && item.y === Math.floor(endY));
-    const next = mirror && reflect(direction, mirror.rotation);
-    legs.push({ x, y, direction, length: length + (next ? 0.5 : 0) });
-    if (!next) return legs;
-    [x, y, direction] = [mirror.x + 0.5, mirror.y + 0.5, next];
+    const hit = turning.find((item) => isInside(footprint(item), endX, endY));
+    const next = hit && (hit.exit ? direction : reflect(direction, hit.rotation));
+    if (!next) {
+      legs.push({ x, y, direction, length });
+      return legs;
+    }
+    // On to the middle, and from there it leaves in the new direction, or from the same place in the other end.
+    const { width, height } = footprint(hit);
+    const toMiddle = Math.abs(direction.x * width + direction.y * height) / 2;
+    legs.push({ x, y, direction, length: length + toMiddle });
+    const { exit = hit } = hit;
+    x += direction.x * (length + toMiddle) + exit.x - hit.x;
+    y += direction.y * (length + toMiddle) + exit.y - hit.y;
+    direction = next;
   }
+}
+
+function isInside(box: Box, x: number, y: number): boolean {
+  return x > box.x && x < box.x + box.width && y > box.y && y < box.y + box.height;
 }
 
 export function lengthOf(path: Path): number {
@@ -84,7 +98,7 @@ export function distanceAt({ speed }: ProjectileType, { firedAt, stoppedAt = Inf
   return ((Math.min(step, stoppedAt) - firedAt) * speed) / STEPS_PER_SECOND;
 }
 
-/** The space a Projectile takes up. That is several boxes while it goes around a corner. */
+/** The space a Projectile takes up. That is several boxes while it goes around a corner or through a portal. */
 export function boxesOf(type: ProjectileType, path: Path, flight: Flight, step: number): Box[] {
   const front = distanceAt(type, flight, step);
   let legStart = 0;

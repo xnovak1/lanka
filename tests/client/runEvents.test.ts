@@ -69,3 +69,8 @@ test('a laser is heard every second', async () => {
   const seen = await eventsOf({ item: 'laser', x: 8, y: 2 }, [[130]]);
   expect(seen).toEqual(['fired', 'fired']);
 });
+
+test('going through a portal is noticed once, and is no jump', async () => {
+  const seen = await eventsOf({ item: 'portal', x: 5, y: 7, exit: { x: 9, y: 7 } }, [[60, 'right']]);
+  expect(seen).toEqual(['warped']);
+});
