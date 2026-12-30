@@ -24,7 +24,7 @@ export function paintVolcano(art: Art): void {
 export function paintMine(art: Art): void {
   paintBands(art, [0x272040, 0x2b2344, 0x2f2647, 0x33294a]);
   art.fill((x, y) => (chance(x >> 3, y >> 2, 4) < 0.05 ? 0x382d50 : undefined));
-  const lanterns: readonly Point[] = [[150, 118], [430, 126], [610, 196], [250, 274], [516, 286], [90, 352]];
+  const lanterns: readonly Point[] = [[150, 96], [430, 70], [610, 196], [200, 186], [380, 312], [90, 340]];
   for (const [middleX, middleY] of lanterns) {
     for (const [radius, share] of [[46, 0.3], [30, 0.6], [16, 1]] as const) {
       art.fill((x, y) => (Math.hypot(x - middleX, y - middleY) < radius && dither(x, y, share) ? 0x574052 : undefined));
