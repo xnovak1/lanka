@@ -3,7 +3,7 @@ import { bomb } from './definitions/bomb.ts';
 import { conveyorBelt } from './definitions/conveyorBelt.ts';
 import { crumblingPlatform } from './definitions/crumblingPlatform.ts';
 import { fan } from './definitions/fan.ts';
-import { fireplace } from './definitions/fireplace.ts';
+import { flamethrower } from './definitions/flamethrower.ts';
 import { honey } from './definitions/honey.ts';
 import { ice } from './definitions/ice.ts';
 import { laser } from './definitions/laser.ts';
@@ -24,7 +24,7 @@ export const ITEMS = {
   conveyorBelt,
   crumblingPlatform,
   fan,
-  fireplace,
+  flamethrower,
   honey,
   ice,
   laser,

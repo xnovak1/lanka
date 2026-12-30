@@ -44,7 +44,7 @@ Each part is simple on its own but reacts with parts near it. Players discover t
 
 | Parts | Result |
 |---|---|
-| Fan + fire | Flamethrower |
+| Fan + flamethrower | Firestorm |
 | Saw + spring | Saw that bounces around the map |
 | Water + electricity | Electrified puddle |
 | Ice + conveyor belt | Catapult |

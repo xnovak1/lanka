@@ -59,12 +59,12 @@ test('a turned saw moves up and down, and lets Players pass while it is up', asy
   expect(await run.scores()).toMatchObject([{ kills: 1, gained: 170 }, { gained: 0 }]);
 });
 
-test('a fireplace kills only while it burns', async () => {
-  run = await TestRun.start({ map: HALL, players: 3, build: [{ item: 'fireplace', x: 6, y: 4 }] });
-  const lit = FIRE.safeSeconds + FIRE.warningSeconds;
+test('a flamethrower kills only while it burns', async () => {
+  run = await TestRun.start({ map: HALL, players: 3, build: [{ item: 'flamethrower', x: 6, y: 4 }] });
+  const lit = FIRE.offSeconds;
   const cycle = lit + FIRE.burningSeconds;
 
-  // Safe at first: the first Player passes, and the second stays in it until the warning is over.
+  // Safe at first: the first Player passes, and the second stays in it until it burns.
   await run.play(120, ['right'], []);
   expect(run.outcome(0)).toMatchObject({ type: 'finished' });
   await run.waitUntil(cycle);
@@ -83,13 +83,38 @@ test('a fireplace kills only while it burns', async () => {
   expect(await run.scores()).toMatchObject([{ kills: 1, gained: 170 }, { gained: 0 }, { gained: 130 }]);
 });
 
+test.each([
+  ['kill two cells beyond it', 8.6, true],
+  ['go no further than that', 9.1, false],
+])('the flames of a flamethrower %s', async (_, x, isDeadly) => {
+  // It lies on the floor over x = 5 to 7, and shoots to the right, up to x = 9.
+  run = await TestRun.start({ map: HALL, build: [{ item: 'flamethrower', x: 5, y: 5, rotation: 1 }] });
+  await walkTo(x);
+  await run.waitUntil(FIRE.offSeconds - 0.05);
+  // Players slide on a little, and are 0.8 wide.
+  const left = run.body().x - 0.4;
+  expect(left).toBeGreaterThan(isDeadly ? 8.5 : 9);
+  expect(left).toBeLessThan(isDeadly ? 9 : 9.5);
+  expect(run.outcome()).toBeUndefined();
+  await run.waitUntil(FIRE.offSeconds + FIRE.burningSeconds);
+  expect(run.outcome()?.type).toBe(isDeadly ? 'died' : undefined);
+});
+
+test('a flamethrower may not shoot into a Safe Zone', async () => {
+  // The Safe Zone of the finish begins at x = 15.
+  const build = (x: number) => [{ item: 'flamethrower', x, y: 5, rotation: 1 }] as const;
+  run = await TestRun.start({ map: HALL, build: build(11) });
+  await run.finish();
+  await expect(run.next(build(12))).rejects.toThrow('could not place');
+});
+
 test('timed Traps start again with every Run', async () => {
   run = await TestRun.start({
     map: HALL,
     players: 2,
     build: [
       { item: 'saw', x: 5, y: 2, rotation: 1 },
-      { item: 'fireplace', x: 10, y: 4 },
+      { item: 'flamethrower', x: 10, y: 4 },
     ],
   });
   const deaths: (Outcome | undefined)[][] = [];
