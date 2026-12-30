@@ -41,7 +41,7 @@ export interface GameContext extends SessionContext {
 }
 
 /** Shows a Round on the Map, and sends what the Player at this screen does. */
-export class RunScene extends Phaser.Scene {
+export class RoundScene extends Phaser.Scene {
   readonly #playerId: PlayerId;
   readonly #context: GameContext;
   #held: ItemType | undefined;
@@ -64,7 +64,7 @@ export class RunScene extends Phaser.Scene {
   #updatedAt = 0;
 
   constructor(context: GameContext) {
-    super('Run');
+    super('Round');
     this.#playerId = context.playerId;
     this.#session = context.session;
     this.#context = context;
