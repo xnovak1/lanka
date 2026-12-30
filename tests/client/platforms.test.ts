@@ -5,7 +5,7 @@ import type { Rotation } from '../../src/shared/items/Item.ts';
 import type { Button } from '../../src/shared/simulation/buttons.ts';
 import { drawnMap } from '../../src/shared/simulation/GameMap.ts';
 import type { Body } from '../../src/shared/simulation/movement.ts';
-import { liftAt } from '../../src/shared/simulation/machines.ts';
+import { liftAt, pressHead } from '../../src/shared/simulation/machines.ts';
 import { createWorld } from '../../src/shared/simulation/run.ts';
 import { delayedRun, largestError, type Shown } from '../support/delayedRun.ts';
 
@@ -73,5 +73,18 @@ test.each([1, 6, 12])('a lift of the Map carries everyone smoothly at %i steps o
   expect(largestError(frames)).toBeLessThan(0.02);
   for (const { body, ben, step } of frames) {
     for (const { y } of [body, ben!]) expect(y).toBeCloseTo(liftAt(lift, step).y, 2);
+  }
+});
+
+test.each([1, 6, 12])('everyone on a press is drawn on its ledge at %i steps of delay', (delay) => {
+  // Ana falls onto the left ledge, and Ben onto the right one.
+  const press = { x: 2.5, y: 3, width: 3, reach: 3.5, delaySeconds: 0 };
+  const rows = ['.........', '.........', '.SSSSSS.F', '.........', '.........', '.........', '.........', '#########'];
+  const world = createWorld(drawnMap(rows, { presses: [press] }), []);
+  const frames = delayedRun({ world, frames: 400, delay: () => delay, ana: () => [], ben: () => [] })
+    .filter(({ frame }) => frame > 120 && frame < 360);
+  expect(largestError(frames)).toBeLessThan(0.02);
+  for (const { body, ben, step } of frames) {
+    for (const { y } of [body, ben!]) expect(y).toBeCloseTo(pressHead(press, step).y, 2);
   }
 });
