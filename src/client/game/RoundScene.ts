@@ -8,6 +8,7 @@ import type { Button, Buttons } from '../../shared/simulation/buttons.ts';
 import type { GameMap } from '../../shared/simulation/GameMap.ts';
 import type { Body } from '../../shared/simulation/movement.ts';
 import { createWorld, type Runner, type RunState, type World } from '../../shared/simulation/run.ts';
+import { AimSender } from '../netcode/AimSender.ts';
 import { PredictedRunner } from '../netcode/PredictedRunner.ts';
 import { ReplayedRunners } from '../netcode/ReplayedRunners.ts';
 import { rideAlong } from '../netcode/rideAlong.ts';
@@ -15,6 +16,7 @@ import { SendAhead } from '../netcode/SendAhead.ts';
 import type { SessionContext } from '../screens/Screen.ts';
 import { GameSounds } from '../sound/GameSounds.ts';
 import type { SoundName } from '../sound/sounds.ts';
+import { AimFigures } from './AimFigures.ts';
 import { Character } from './Character.ts';
 import { drawBuildingGuides } from './drawBuildingGuides.ts';
 import { drawDeath } from './drawDeath.ts';
@@ -51,6 +53,7 @@ export class RoundScene extends Phaser.Scene {
   #held: ItemType | undefined;
   #placer: ItemPlacer | undefined;
   #items!: ItemFigures;
+  #aims!: AimFigures;
   #showMachines!: (step?: number) => void;
   #guides!: Phaser.GameObjects.Container;
   #world!: World;
@@ -100,8 +103,11 @@ export class RoundScene extends Phaser.Scene {
     this.#showMachines = drawMachines(this, this.map, look.pit);
     this.#guides = drawBuildingGuides(this, this.map);
     this.#items = new ItemFigures(this, this.map);
+    this.#aims = new AimFigures(this, this.map, this.#playerId);
+    const aims = new AimSender((aim) => this.#context.send({ type: 'aim', aim }));
     this.#placer = new ItemPlacer(this, {
       map: this.map,
+      aim: (aim) => aims.update(aim, performance.now()),
       place: ({ type: item, x, y, rotation }) => this.#context.send({ type: 'place', item, x, y, rotation }),
       putBack: this.#context.putBack,
     });
@@ -174,6 +180,7 @@ export class RoundScene extends Phaser.Scene {
     this.#showMachines(shown?.step);
     this.#guides.setVisible(name === 'building');
     this.#placer!.update(this.#placedItems);
+    this.#aims.update(this.#session);
 
     // Once the Run is over, there is nothing left to predict.
     const own = isRunning ? this.#own.runner : this.#latest?.runners[this.#playerId];

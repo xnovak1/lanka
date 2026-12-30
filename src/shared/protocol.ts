@@ -44,6 +44,8 @@ export type ClientMessage =
   | { type: 'start' }
   /** Places an Item from the Player's Offer. `x` and `y` are its top left cell, however it is turned. */
   | { type: 'place'; item: ItemType; x: number; y: number; rotation: Rotation }
+  /** Where the Player holds an Item from their Offer now, or nothing if they don't hold one over the Map any more. */
+  | { type: 'aim'; aim?: Aim }
   /**
    * From this step of the Run on, the Player holds exactly these buttons, until a later input says
    * otherwise. Browsers send one per step, slightly before the server gets there.
@@ -66,6 +68,8 @@ export type ServerMessage =
   | { type: 'session'; session: SessionView }
   /** What this Player can choose from in the Building Phase. Nobody else gets to see it. */
   | { type: 'offer'; items: readonly ItemType[] }
+  /** A Player's Aim changed while building. Without one, they hold nothing over the Map any more. */
+  | { type: 'aim'; playerId: PlayerId; aim?: Aim }
   /**
    * The Run as the server has simulated it so far, many times a second. `newestInput` is the highest
    * step for which this Player's input has arrived, so that their browser can send neither too late
@@ -111,11 +115,17 @@ export interface PlayerView {
   away?: true;
 }
 
+/** An Item that a Player holds over the Map but hasn't placed yet, which may be where it can't go. */
+export type Aim = Pick<PlacedItem, 'type' | 'x' | 'y' | 'rotation'>;
+
 /** What everyone may know about the current phase of a Session, tagged by `name`. */
 export type PhaseView =
   | { name: 'lobby'; rounds: RoundCount; map: MapChoice }
-  /** `msLeft` counts from when the message was sent, and `placed` lists who has placed their Item. */
-  | ({ name: 'building'; msLeft: number; placed: PlayerId[] } & RoundView)
+  /**
+   * `msLeft` counts from when the message was sent, and `placed` lists who has placed their Item. Changes
+   * to `aims` come as `aim` messages in between.
+   */
+  | ({ name: 'building'; msLeft: number; placed: PlayerId[]; aims: Readonly<Record<PlayerId, Aim>> } & RoundView)
   /** Sudden Death comes after the last Round, and has its number. */
   | ({ name: 'run'; suddenDeath?: true } & RoundView)
   | ({ name: 'scores'; scores: RoundScore[] } & RoundView)

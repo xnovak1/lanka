@@ -1,7 +1,7 @@
 import { ITEMS, type ItemType } from '../shared/items/catalogue.ts';
 import type { Rotation } from '../shared/items/Item.ts';
 import { MAPS, type MapId } from '../shared/maps/catalogue.ts';
-import { ROUND_COUNTS, type ClientMessage } from '../shared/protocol.ts';
+import { ROUND_COUNTS, type Aim, type ClientMessage } from '../shared/protocol.ts';
 import { BUTTONS, type Button } from '../shared/simulation/buttons.ts';
 
 type Fields = Record<string, unknown>;
@@ -22,16 +22,27 @@ const parsers: Parsers = {
   },
   'choose-map': ({ map }) => (map === 'random' || isMapId(map) ? { type: 'choose-map', map } : undefined),
   start: () => ({ type: 'start' }),
-  place: ({ item, x, y, rotation }) =>
-    isItemType(item) && Number.isSafeInteger(x) && Number.isSafeInteger(y) && isRotation(rotation)
-      ? { type: 'place', item, x: x as number, y: y as number, rotation }
-      : undefined,
+  place: ({ item, x, y, rotation }) => {
+    const aim = parseAim({ type: item, x, y, rotation });
+    return aim && { type: 'place', item: aim.type, x: aim.x, y: aim.y, rotation: aim.rotation };
+  },
+  aim: ({ aim: value }) => {
+    if (value === undefined) return { type: 'aim' };
+    const aim = typeof value === 'object' && value !== null ? parseAim(value as Fields) : undefined;
+    return aim && { type: 'aim', aim };
+  },
   input: ({ step, held }) =>
     Number.isSafeInteger(step) && (step as number) > 0 && isButtons(held)
       ? { type: 'input', step: step as number, held }
       : undefined,
   ping: () => ({ type: 'ping' }),
 };
+
+function parseAim({ type, x, y, rotation }: Fields): Aim | undefined {
+  return isItemType(type) && Number.isSafeInteger(x) && Number.isSafeInteger(y) && isRotation(rotation)
+    ? { type, x: x as number, y: y as number, rotation }
+    : undefined;
+}
 
 function isItemType(value: unknown): value is ItemType {
   return typeof value === 'string' && Object.hasOwn(ITEMS, value);

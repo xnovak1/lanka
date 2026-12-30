@@ -4,15 +4,19 @@ import { meadow } from '../../src/shared/maps/meadow.ts';
 import { findColor, GAME } from './findColor.ts';
 import { expect, test } from './fixtures.ts';
 
-/** Clicks the middle of a cell of the Meadow. */
-async function clickCell(page: Page, x: number, y: number): Promise<void> {
+/** Moves the mouse to the middle of a cell of the Meadow. Returns where that is on the page. */
+async function moveToCell(page: Page, x: number, y: number): Promise<readonly [number, number]> {
   const map = (await page.locator(GAME).boundingBox())!;
   const position = [
     map.x + ((x + 0.5) * map.width) / meadow.width,
     map.y + ((y + 0.5) * map.height) / meadow.height,
   ] as const;
   await page.mouse.move(...position);
-  await page.mouse.click(...position);
+  return position;
+}
+
+async function clickCell(page: Page, x: number, y: number): Promise<void> {
+  await page.mouse.click(...(await moveToCell(page, x, y)));
 }
 
 test('two Players meet in a Session and play a Round of a Match', async ({ server, openPage }) => {
@@ -81,6 +85,16 @@ test('two Players meet in a Session and play a Round of a Match', async ({ serve
   await pickUp(host);
   await host.keyboard.press('Escape');
   await pickUp(host);
+
+  // The friend sees where the Host holds it, and nothing once the Host puts it back.
+  const where = async (page: Page, player: number) => (await findColor(page, PLAYER_COLORS[player]!))?.x ?? 0;
+  for (const x of [15, 30]) {
+    await moveToCell(host, x, 4);
+    await expect.poll(async () => Math.abs((await where(friend, 0)) - (x + 0.5) / meadow.width)).toBeLessThan(0.02);
+  }
+  await host.keyboard.press('Escape');
+  await expect.poll(() => where(friend, 0)).toBe(0);
+  await pickUp(host);
   await clickCell(host, 20, 4);
   await expect(instruction(host)).toContainText('Placed!');
 
@@ -90,7 +104,6 @@ test('two Players meet in a Session and play a Round of a Match', async ({ serve
   await clickCell(friend, 26, 4);
   for (const page of [host, friend]) await expect(page.getByRole('timer')).toBeHidden();
 
-  const where = async (page: Page, player: number) => (await findColor(page, PLAYER_COLORS[player]!))?.x ?? 0;
   for (const page of [host, friend]) {
     for (const player of [0, 1]) await expect.poll(() => where(page, player)).toBeGreaterThan(0);
   }
