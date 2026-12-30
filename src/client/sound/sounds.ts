@@ -72,6 +72,12 @@ const SOUNDS = {
     volume: 0.1,
     wave: (t) => (((t * 210) % 1) * 2 - 1 + 0.6 * noise(t)) * Math.sin((Math.PI * t) / 0.25),
   },
+  /** Something heavy that rushes past. */
+  axe: {
+    seconds: 0.4,
+    volume: 0.14,
+    wave: (t) => rumble(t, 1100) * Math.sin((Math.PI * t) / 0.4) ** 2,
+  },
   /** A bolt that shoots away. */
   laser: {
     seconds: 0.18,

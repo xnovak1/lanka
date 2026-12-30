@@ -8,11 +8,10 @@ import type { Drawing } from './Drawing.ts';
 const BOTTOM = 2 * CELL;
 const LENGTH = FLAME_LENGTH * CELL;
 
+/** With its outline, as high as the solid part. */
 const BODY = [
   '...33333332...',
   '...1RRRRRR0...',
-  '....122220....',
-  '.333333333332.',
   '3RRSSRRSSRRSS1',
   '3RSSRRSSRRSSR1',
   '12222222222220',

@@ -71,6 +71,12 @@ test('a laser is heard every second', async () => {
   expect(seen).toEqual(['fired', 'fired']);
 });
 
+test('an axe is heard once every time it swings through', async () => {
+  // Each swing takes 1.3 seconds, and the Player at the start is out of its way.
+  const seen = await eventsOf({ item: 'axe', x: 8, y: 2 }, [[156]]);
+  expect(seen).toEqual(['swung', 'swung']);
+});
+
 test('going through a portal is noticed once, and is no jump', async () => {
   const seen = await eventsOf([{ item: 'portal', x: 5, y: 7 }, { item: 'portal', x: 9, y: 7 }], [[60, 'right']]);
   expect(seen).toEqual(['warped']);

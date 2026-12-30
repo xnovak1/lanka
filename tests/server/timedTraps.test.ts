@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import type { Button } from '../../src/shared/simulation/buttons.ts';
 import type { Outcome } from '../../src/shared/simulation/run.ts';
-import { FIRE, SAW_SECONDS, STEPS_PER_SECOND } from '../../src/shared/simulation/tuning.ts';
+import { AIR_ACCELERATION, FIRE, SAW_SECONDS, STEPS_PER_SECOND } from '../../src/shared/simulation/tuning.ts';
 import { TestRun } from '../support/TestRun.ts';
 import { HALL } from '../support/maps.ts';
 
@@ -64,13 +64,14 @@ test('a flamethrower kills only while it burns', async () => {
   const lit = FIRE.offSeconds;
   const cycle = lit + FIRE.burningSeconds;
 
-  // Safe at first: the first Player passes, and the second stays in it until it burns.
+  // Safe at first: the first Player walks over it, and the second stands on it until it burns.
   await run.play(120, ['right'], []);
   expect(run.outcome(0)).toMatchObject({ type: 'finished' });
   await run.waitUntil(cycle);
   await walkTo(6.2, 1);
   await run.waitUntil(cycle + lit - 0.05);
   expect(run.outcome(1)).toBeUndefined();
+  expect(run.body(1)).toMatchObject({ y: 5.5, grounded: true });
   await run.waitUntil(cycle + lit + 0.05);
   expect(run.outcome(1)).toMatchObject({ type: 'died', trapOwnerIds: [run.ids[0]] });
 
@@ -89,7 +90,8 @@ test.each([
 ])('the flames of a flamethrower %s', async (_, x, isDeadly) => {
   // It lies on the floor over x = 5 to 7, and shoots to the right, up to x = 9.
   run = await TestRun.start({ map: HALL, build: [{ item: 'flamethrower', x: 5, y: 5, rotation: 1 }] });
-  await walkTo(x);
+  // Jumps over its body.
+  await walkTo(x, 0, ['jump']);
   await run.waitUntil(FIRE.offSeconds - 0.05);
   // Players slide on a little, and are 0.8 wide.
   const left = run.body().x - 0.4;
@@ -98,6 +100,30 @@ test.each([
   expect(run.outcome()).toBeUndefined();
   await run.waitUntil(FIRE.offSeconds + FIRE.burningSeconds);
   expect(run.outcome()?.type).toBe(isDeadly ? 'died' : undefined);
+});
+
+test.each([
+  ['right', 1, 6, 6.25],
+  ['left', 3, 6, 7.75],
+  ['down', 2, 6, 6.5],
+] as const)('a Player is safe on a flamethrower that is turned %s, also while it burns', async (_, rotation, x, middle) => {
+  // Turned to a side it lies on the floor. Turned down it hangs in mid-air, with its body at the top.
+  const y = rotation === 2 ? 3 : 5;
+  run = await TestRun.start({ map: HALL, build: [{ item: 'flamethrower', x, y, rotation }] });
+  await run.waitUntil(FIRE.offSeconds + FIRE.burningSeconds);
+  // From the left, or for the one that shoots there, over it while it is off.
+  await walkTo(middle - 2.4);
+  while (!(run.body().grounded && run.body().y === y)) {
+    if (run.outcome() || run.state.step > 320) throw new Error('Never got onto it');
+    // Brakes early enough to land in the middle.
+    const { x, vx } = run.body();
+    const rest = x + (vx * Math.abs(vx)) / (2 * AIR_ACCELERATION);
+    await run.play(2, ['jump', rest < middle ? 'right' : 'left']);
+  }
+  await run.play(2, []);
+  await run.waitUntil(2 * (FIRE.offSeconds + FIRE.burningSeconds));
+  expect(run.outcome()).toBeUndefined();
+  expect(run.body()).toMatchObject({ y, grounded: true });
 });
 
 test('a flamethrower may not shoot into a Safe Zone', async () => {

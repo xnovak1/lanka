@@ -1,4 +1,5 @@
 import type { ItemType } from '../../../shared/items/catalogue.ts';
+import { drawAxe } from './drawAxe.ts';
 import { drawBlock } from './drawBlock.ts';
 import { drawBomb } from './drawBomb.ts';
 import { drawConveyorBelt } from './drawConveyorBelt.ts';
@@ -19,6 +20,7 @@ import { drawStairs } from './drawStairs.ts';
 
 /** What every type of Item looks like, in alphabetical order. */
 export const DRAWINGS: Record<ItemType, Drawing> = {
+  axe: drawAxe,
   block: drawBlock,
   bomb: drawBomb,
   conveyorBelt: drawConveyorBelt,

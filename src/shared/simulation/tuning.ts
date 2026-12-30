@@ -84,6 +84,9 @@ export const TRAP_KILL_POINTS = 20;
 /** How long a saw takes to the other end of its track. */
 export const SAW_SECONDS = 1.2;
 
+/** How long an axe takes to swing from one side to the other. */
+export const AXE_SECONDS = 1.3;
+
 /** What a laser fires. Between two bolts there is room for a Player to pass. */
 export const LASER = { everySeconds: 1, speed: 14, length: 0.9, width: 0.25 } as const;
 

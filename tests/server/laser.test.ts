@@ -4,7 +4,7 @@ import type { ItemType } from '../../src/shared/items/catalogue.ts';
 import { distanceAt, pathOf, pointOn, type Flight } from '../../src/shared/items/projectiles.ts';
 import { drawnMap } from '../../src/shared/simulation/GameMap.ts';
 import { createWorld, startRun, stepRun } from '../../src/shared/simulation/run.ts';
-import { LASER, STEPS_PER_SECOND } from '../../src/shared/simulation/tuning.ts';
+import { AIR_ACCELERATION, LASER, STEPS_PER_SECOND } from '../../src/shared/simulation/tuning.ts';
 import { TestRun, type Builds } from '../support/TestRun.ts';
 import { HALL } from '../support/maps.ts';
 
@@ -61,6 +61,41 @@ describe('a laser on the floor', () => {
     run = await TestRun.start({ map: HALL, players: 2, build: [{ item: 'laser', x: 13, y: 5, rotation: 3 }] });
     await run.waitUntil(5);
     expect(run.outcome(1)).toBeUndefined();
+  });
+});
+
+describe('the block of a laser', () => {
+  /** The only Player jumps from the floor onto a laser over x = 6 to 7, and lets go of all buttons there. */
+  const jumpOnto = async (y: number, rotation: Rotation) => {
+    run = await TestRun.start({ map: HALL, build: [{ item: 'laser', x: 6, y, rotation }] });
+    // Early enough to land before the first bolt.
+    while (run.body().x < 2.5) await run.play(2, ['right']);
+    while (!(run.body().grounded && run.body().y === y)) {
+      if (run.outcome() || run.state.step > 2 * PERIOD) throw new Error('Never got onto it');
+      // Brakes early enough to land in the middle.
+      const { x, vx } = run.body();
+      const rest = x + (vx * Math.abs(vx)) / (2 * AIR_ACCELERATION);
+      await run.play(2, ['jump', rest < 6.5 ? 'right' : 'left']);
+    }
+    await run.play(2, []);
+    expect(run.outcome()).toBeUndefined();
+  };
+
+  test.each([
+    ['right', 5, 1],
+    ['down', 4, 2],
+    ['left', 5, 3],
+  ] as const)('can be jumped onto and is safe while it fires to the %s', async (_, y, rotation) => {
+    await jumpOnto(y, rotation);
+    await run!.waitUntil(5);
+    expect(run!.outcome()).toBeUndefined();
+    expect(run!.body()).toMatchObject({ y, grounded: true });
+  });
+
+  test('can be jumped onto while it fires up, until the next bolt', async () => {
+    await jumpOnto(5, 0);
+    await run!.waitUntil(3);
+    expect(run!.outcome()).toMatchObject({ type: 'died' });
   });
 });
 
