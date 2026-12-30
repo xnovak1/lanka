@@ -13,7 +13,7 @@ import type { ScreenFactory } from './Screen.ts';
  * A Match: the Map drawn by Phaser, with the HUD and the scores as HTML above it. Phaser is big, so it
  * is only loaded when a Match starts.
  */
-export const gameScreen: ScreenFactory = (context) => {
+export const matchScreen: ScreenFactory = (context) => {
   const { playerId } = context;
   const canvas = element('div', { className: 'canvas' });
   const hud = createHud(playerId);

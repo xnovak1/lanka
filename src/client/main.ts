@@ -9,9 +9,9 @@ import {
   SESSION_GONE,
 } from './messages.ts';
 import { forgetPlace, isSameCode, savedPlace, savePlace, type Place } from './savedPlace.ts';
-import { gameScreen } from './screens/gameScreen.ts';
 import { homeScreen, type HomeScreen } from './screens/homeScreen.ts';
 import { lobbyScreen } from './screens/lobbyScreen.ts';
+import { matchScreen } from './screens/matchScreen.ts';
 import { muteButton } from './screens/muteButton.ts';
 import { reconnecting } from './screens/reconnecting.ts';
 import type { Screen, ScreenFactory } from './screens/Screen.ts';
@@ -21,10 +21,10 @@ import { linkedCode, sessionLink } from './sessionLink.ts';
 /** Which screen shows each phase. Phases that share a screen keep it as the Session moves on. */
 const screenFor: Record<PhaseView['name'], ScreenFactory> = {
   lobby: lobbyScreen,
-  building: gameScreen,
-  run: gameScreen,
-  scores: gameScreen,
-  final: gameScreen,
+  building: matchScreen,
+  run: matchScreen,
+  scores: matchScreen,
+  final: matchScreen,
 };
 
 /** How long to wait before each attempt to reconnect. The last one repeats. */
