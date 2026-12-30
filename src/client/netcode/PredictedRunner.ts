@@ -5,7 +5,7 @@ import { STEPS_PER_SECOND } from '../../shared/simulation/tuning.ts';
 import { blendRunners, type Position } from './blendRunners.ts';
 import { SendAhead } from './SendAhead.ts';
 
-/** Further ahead than this, something went wrong and the prediction starts again. */
+/** Further ahead than this, something went wrong and the prediction starts again. The server refuses inputs too early. */
 const MAX_LEAD = 100;
 /** The most steps one frame may catch up. */
 const MAX_STEPS_PER_FRAME = 30;
@@ -55,7 +55,7 @@ export class PredictedRunner {
     const lead = this.#current ? this.#current.step - state.step : 0;
     // The server is ahead at the start, and after the page was hidden.
     const mustRestart = lead <= 0 || lead > MAX_LEAD;
-    const target = state.step + (mustRestart ? this.#ahead.firstLead : lead);
+    const target = state.step + (mustRestart ? Math.min(this.#ahead.firstLead, MAX_LEAD) : lead);
 
     for (const step of this.#inputs.keys()) if (step <= state.step) this.#inputs.delete(step);
     this.#previous = this.#current = { ...state, runners: { [this.#playerId]: runner } };

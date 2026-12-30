@@ -69,6 +69,12 @@ test('what one Run taught about the delay still counts in the next', () => {
   expect(largestError(play())).toBeLessThan(0.01);
 });
 
+test('the Player can still be moved after answers took so long that the server would refuse inputs that early', () => {
+  const ahead = new SendAhead(() => 5000);
+  const shown = delayedRun({ world: FIELD, frames: 5 * SECOND, delay: () => 3, ana: () => ['right'], ahead });
+  expect(shown.at(-1)!.truth.x).toBeGreaterThan(shown[0]!.truth.x + 5);
+});
+
 test('one slow answer does not count, because the page may just have been busy', () => {
   const trips = new RoundTrips();
   expect(trips.slowest).toBeUndefined();
