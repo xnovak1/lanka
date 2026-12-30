@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import type { PlayerView } from '../../shared/protocol.ts';
-import { INK } from './cells.ts';
+import { INK, INK_CSS } from './cells.ts';
+import { mapLabel } from './mapLabel.ts';
 
 const DOT = 5;
 /** Pixels between the dot and the name. */
@@ -23,16 +24,7 @@ export class NameTag {
     // Slightly brighter, because the smoke test finds a Player's body by its exact colour.
     const { color } = Phaser.Display.Color.HexStringToColor(player.color).brighten(6);
     this.#isLocal = isLocal;
-    this.#text = scene.add
-      .text(0, 0, player.name, {
-        fontFamily: '"Trebuchet MS", sans-serif',
-        fontSize: isLocal ? 18 : 15,
-        fontStyle: 'bold',
-        color: '#232946',
-        stroke: '#fffdf6',
-        strokeThickness: 5,
-        resolution: 2,
-      })
+    this.#text = mapLabel(scene, 0, 0, player.name, { color: INK_CSS, size: isLocal ? 18 : 15 })
       .setOrigin(0, 1)
       .setDepth(isLocal ? 4 : 3);
     this.#dot = scene.add.circle(0, 0, DOT, color).setStrokeStyle(2, INK).setDepth(isLocal ? 4 : 3);
