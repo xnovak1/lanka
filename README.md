@@ -105,6 +105,12 @@ Label a pull request `skip-deploy` before merging it to leave production as it i
 
 Run only one instance: Sessions live in its memory. A redeploy therefore ends every Session, and connected Players are told so.
 
-The compose file also publishes the port on the server's own loopback address. If 3000 is taken there, set the environment variable `LANKA_PORT` to another port.
+`compose.yaml` publishes no port on the server, so it does not matter if 3000 is taken there.
 
-To try the same container on your own computer, run `docker compose up --build` and open <http://localhost:3000>.
+To try the same container on your own computer, run this and open <http://localhost:3000>:
+
+```sh
+docker compose -f compose.yaml -f compose.local.yaml up --build
+```
+
+If 3000 is taken on your computer, set the environment variable `LANKA_PORT` to another port.
