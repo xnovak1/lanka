@@ -12,8 +12,8 @@ import type { Moment } from '../../../shared/items/Item.ts';
  * If the Item moves or changes, return a function that shows a moment. It is called every frame, with a
  * step that can lie between two whole ones. Outside a Run that is the start of the Run.
  */
-export type Drawing<State = unknown> = (
+export type Drawing = (
   scene: Phaser.Scene,
   figure: Phaser.GameObjects.Container,
   background: Phaser.GameObjects.Container,
-) => ((moment: Moment<State>) => void) | void;
+) => ((moment: Moment) => void) | void;
