@@ -66,6 +66,8 @@ tests/
 - **Pixel art:** everything on the Map is painted in code on one grid, where a cell is 16 by 16 pixels. Paint an `Art` once with `texture` or `frames`, take the colours from `pixels/palette.ts`, and move things with `snap`. Only Traps are striped red and white.
 - **New Scenery:** add its name to `SCENERIES` in `protocol.ts` and paint it in `pixels/scenery.ts`. The server picks one at random for each Match, so everyone in it sees the same.
 - **New Item:** describe it in `shared/items/definitions/` and list it in `catalogue.ts`, then draw it in `client/game/items/` and list it in `drawings.ts`. The Building Phase, placing and scoring need no change.
+- **Firm Items:** set `isFirm` if its solids never move or vanish. Ice can only lie on those, and a Path ends at them. Anything else solid stops a Projectile only while it is in the way.
+- **New Trap that fires:** give its definition `fires`, and `shared/items/projectiles.ts` does the rest: the Path, mirrors, obstacles and deaths. See `laser.ts` and `drawLaser.ts`.
 - **New Combo:** describe it in `shared/items/combos/` and list it in the `catalogue.ts` there, then draw it in `client/game/items/` and list it in `comboDrawings.ts`. Finding its parts, the preview and sharing the points need no change.
 - **New sound:** describe its wave in `client/sound/sounds.ts`, and play it in `RoundScene`. `RunEvents` tells what has just happened in a Run.
 - **Simulation:** the browser repeats every step the server takes, so a step may depend only on its arguments. Avoid functions like `Math.sin`, whose results can differ between browsers.

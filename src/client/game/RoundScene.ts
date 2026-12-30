@@ -192,6 +192,8 @@ export class RoundScene extends Phaser.Scene {
         return this.#sounds?.play('fire');
       case 'sawed':
         return this.#sounds?.play('saw');
+      case 'fired':
+        return this.#sounds?.play('laser');
     }
   }
 

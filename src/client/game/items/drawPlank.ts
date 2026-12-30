@@ -1,10 +1,11 @@
+import { PLANK_LENGTH } from '../../../shared/items/definitions/plank.ts';
 import { CELL } from '../cells.ts';
 import { picture, texture } from '../pixels/Art.ts';
 import { P } from '../pixels/palette.ts';
 import type { Drawing } from './Drawing.ts';
 import { paintBoard, paintNail } from './wood.ts';
 
-const WIDTH = 3 * CELL;
+const WIDTH = PLANK_LENGTH * CELL;
 
 /** Two boards tied together with rope. */
 export const drawPlank: Drawing = (scene, figure) => {

@@ -6,6 +6,7 @@ import type { ItemsMoment } from '../../../shared/simulation/run.ts';
 import { PIXEL } from '../cells.ts';
 import { ComboFigure } from './ComboFigure.ts';
 import { ItemFigure } from './ItemFigure.ts';
+import { surroundingsOf } from './Surroundings.ts';
 
 const POP_MS = 350;
 const POP_HEIGHT = 32;
@@ -15,6 +16,8 @@ export class ItemFigures {
   readonly #scene: Phaser.Scene;
   readonly #map: GameMap;
   readonly #figures = new Map<string, ItemFigure>();
+  /** What each figure was drawn for, because another Item can change it. */
+  readonly #drawnFor = new Map<string, string>();
   #combos: readonly ComboFigure[] = [];
   #items: readonly PlacedItem[] | undefined;
 
@@ -35,10 +38,15 @@ export class ItemFigures {
       this.#figures.delete(id);
     }
     for (const item of items) {
-      if (this.#figures.has(item.id)) continue;
-      const figure = new ItemFigure(this.#scene, item);
+      const surroundings = surroundingsOf(this.#map, items, item);
+      const wanted = JSON.stringify(surroundings);
+      const before = this.#figures.get(item.id);
+      if (before && this.#drawnFor.get(item.id) === wanted) continue;
+      before?.destroy();
+      const figure = new ItemFigure(this.#scene, item, surroundings);
+      this.#drawnFor.set(item.id, wanted);
       this.#figures.set(item.id, figure);
-      if (!isFirst) this.#popIn(figure);
+      if (!isFirst && !before) this.#popIn(figure);
     }
     for (const combo of this.#combos) combo.destroy();
     this.#combos = findCombos(items).map((combo) => new ComboFigure(this.#scene, combo, this.#map));
@@ -51,8 +59,8 @@ export class ItemFigures {
   }
 
   /** Drops into its cell in whole pixels, because growing would make them uneven. */
-  #popIn(figure: ItemFigure): void {
-    for (const container of figure.containers) {
+  #popIn({ containers: [background, front] }: ItemFigure): void {
+    for (const container of [background, front]) {
       const { y } = container;
       this.#scene.tweens.add({
         targets: container,

@@ -64,3 +64,8 @@ test('all fires on the Map light up together, once in every cycle', async () => 
   const seen = await eventsOf({ item: 'fireplace', x: 8, y: 2 }, [[400]]);
   expect(seen).toEqual(['ignited', 'ignited']);
 });
+
+test('a laser is heard every second', async () => {
+  const seen = await eventsOf({ item: 'laser', x: 8, y: 2 }, [[130]]);
+  expect(seen).toEqual(['fired', 'fired']);
+});

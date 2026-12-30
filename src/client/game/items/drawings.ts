@@ -6,11 +6,14 @@ import type { Drawing } from './Drawing.ts';
 import { drawFan } from './drawFan.ts';
 import { drawFireplace } from './drawFireplace.ts';
 import { drawIce } from './drawIce.ts';
+import { drawLaser } from './drawLaser.ts';
+import { drawMirror } from './drawMirror.ts';
 import { drawMovingPlatform } from './drawMovingPlatform.ts';
 import { drawPlank } from './drawPlank.ts';
 import { drawSaw } from './drawSaw.ts';
 import { drawSpikes } from './drawSpikes.ts';
 import { drawSpring } from './drawSpring.ts';
+import { drawStairs } from './drawStairs.ts';
 
 /** What every type of Item looks like, in alphabetical order. */
 export const DRAWINGS: Record<ItemType, Drawing> = {
@@ -20,9 +23,12 @@ export const DRAWINGS: Record<ItemType, Drawing> = {
   fan: drawFan,
   fireplace: drawFireplace,
   ice: drawIce,
+  laser: drawLaser,
+  mirror: drawMirror,
   movingPlatform: drawMovingPlatform,
   plank: drawPlank,
   saw: drawSaw,
   spikes: drawSpikes,
   spring: drawSpring,
+  stairs: drawStairs,
 };

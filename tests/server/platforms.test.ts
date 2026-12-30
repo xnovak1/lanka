@@ -220,14 +220,15 @@ test('a moving Platform carries a Player onto a spring, which launches them', as
 test('a Player pushed by a moving Platform still slides on ice', async () => {
   run = await TestRun.start({
     map: TRENCH,
-    players: 2,
+    players: 3,
     build: [
-      { item: 'ice', x: 8, y: FLOOR - 1 },
+      { item: 'plank', x: 8, y: FLOOR - 1 },
+      { item: 'ice', x: 9, y: FLOOR - 1 },
       { item: 'movingPlatform', x: 4, y: FLOOR - 2 },
     ],
   });
   // Off the Platform and onto the ice, which is one cell above the floor.
-  while (run.body().x < 8.2 || !run.body().grounded) {
+  while (run.body().y !== FLOOR - 1) {
     await run.play(2, ['right']);
     if (run.state.step > 200) throw new Error('Never got onto the ice');
   }

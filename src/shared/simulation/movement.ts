@@ -1,5 +1,5 @@
 import type { Buttons } from './buttons.ts';
-import { isFree, moveBox, type Box } from './collision.ts';
+import { isFree, moveBox, type Box, type Move } from './collision.ts';
 import {
   AIR_ACCELERATION,
   BODY_HEIGHT,
@@ -19,6 +19,7 @@ import {
   RELEASED_JUMP_SPEED,
   RUN_SPEED,
   STEP_SECONDS,
+  STEP_UP,
   WALL_JUMP_PUSH,
   WALL_JUMP_SPEED,
   WALL_REACH,
@@ -51,6 +52,8 @@ export interface Body {
   readonly wind?: { readonly x: number; readonly y: number };
   /** Standing on something without grip. */
   readonly slippery?: boolean;
+  /** The sides with a wall without grip, which nobody can hold on to or jump off. */
+  readonly icyWalls?: readonly Side[];
 }
 
 export function bodyAt(x: number, y: number): Body {
@@ -75,7 +78,7 @@ export function stepBody(body: Body, buttons: Buttons, solids: readonly Box[]): 
   // Several fans blow no harder than one, so that a Player can always run against them.
   const windX = Math.sign(body.wind?.x ?? 0);
   const windY = Math.sign(body.wind?.y ?? 0);
-  const wall = body.grounded ? 0 : wallBeside(box, direction, solids);
+  const wall = body.grounded ? 0 : wallBeside(box, direction, solids, body.icyWalls);
 
   let vx = approach(body.vx, direction * speed + windX * FAN_SPEED, acceleration * STEP_SECONDS);
   let vy = body.vy;
@@ -97,7 +100,8 @@ export function stepBody(body: Body, buttons: Buttons, solids: readonly Box[]): 
   const slides = wall !== 0 && wall === direction && vy > 0 && !crouched;
   if (slides) vy = Math.min(vy, WALL_SLIDE_SPEED);
 
-  const move = moveBox(box, vx * STEP_SECONDS, vy * STEP_SECONDS, solids);
+  const [dx, dy] = [vx * STEP_SECONDS, vy * STEP_SECONDS];
+  const move = body.grounded && vy > 0 ? walk(box, dx, dy, solids) : moveBox(box, dx, dy, solids);
   const grounded = move.hitY && vy > 0;
   return {
     x: body.x + move.dx,
@@ -112,16 +116,31 @@ export function stepBody(body: Body, buttons: Buttons, solids: readonly Box[]): 
   };
 }
 
+/** Moves a box along the ground, up and down any steps that are low enough. */
+function walk(box: Box, dx: number, dy: number, solids: readonly Box[]): Move {
+  const flat = moveBox(box, dx, dy, solids);
+  if (flat.hitX) {
+    const up = moveBox(box, 0, -STEP_UP, solids).dy;
+    const raised = { ...box, y: box.y + up };
+    const over = moveBox(raised, dx, STEP_UP, solids);
+    if (Math.abs(over.dx) > Math.abs(flat.dx)) return { ...over, dy: up + over.dy, hitY: true };
+  }
+  if (flat.hitY) return flat;
+  // Looks a little further, because what is exactly as far away doesn't cut the movement short.
+  const down = moveBox({ ...box, x: box.x + flat.dx }, 0, STEP_UP + 0.01, solids);
+  return down.hitY ? { ...flat, dy: down.dy, hitY: true } : flat;
+}
+
 /** Looks only above the crouched body, because solids it is already inside don't hold it. */
 function hasRoomToStand({ x, y }: Body, solids: readonly Box[]): boolean {
   const height = BODY_HEIGHT - CROUCHED_HEIGHT;
   return isFree({ x: x - BODY_WIDTH / 2, y: y - BODY_HEIGHT, width: BODY_WIDTH, height }, solids);
 }
 
-/** The side with a wall within reach. Between two walls, the one the Player presses against counts. */
-function wallBeside(box: Box, direction: Side, solids: readonly Box[]): Side {
+/** The side with a wall within reach that has some grip. Between two walls, the one the Player presses against counts. */
+function wallBeside(box: Box, direction: Side, solids: readonly Box[], icy: readonly Side[] = []): Side {
   const sides: readonly Side[] = direction === 1 ? [1, -1] : [-1, 1];
-  return sides.find((side) => moveBox(box, side * WALL_REACH, 0, solids).hitX) ?? 0;
+  return sides.find((side) => !icy.includes(side) && moveBox(box, side * WALL_REACH, 0, solids).hitX) ?? 0;
 }
 
 function approach(value: number, target: number, change: number): number {

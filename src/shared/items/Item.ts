@@ -31,6 +31,15 @@ export interface Moment<State = unknown> {
   readonly state: State;
 }
 
+/** What a Trap fires, again and again. Sizes are in cells. */
+export interface ProjectileType {
+  /** The first one comes after this time too. */
+  readonly everySeconds: number;
+  readonly speed: number;
+  readonly length: number;
+  readonly width: number;
+}
+
 /**
  * Everything there is to know about one type of Item, apart from what it looks like.
  *
@@ -54,6 +63,14 @@ export interface ItemDefinition<State = unknown> {
   readonly reach?: readonly Box[];
   /** What Players can stand on and bump into. */
   solids?(moment: Moment<State>): readonly Box[];
+  /** Whether its `solids` never move or vanish. Only then can ice lie on them, and a Path end at them. */
+  readonly isFirm?: true;
+  /** Whether it reflects Projectiles. It has to be one cell large, see `reflect`. */
+  readonly isMirror?: true;
+  /** Whether it takes up no cells, but lies on something firm. See `icePieces`. */
+  readonly isCoating?: true;
+  /** What flies out of the side it faces. It kills until something solid stops it, see `projectiles.ts`. */
+  readonly fires?: ProjectileType;
   /** Touching this kills. */
   danger?(moment: Moment<State>): readonly Box[];
   /** Changes how a running Player moves, just before they move. Returns the same body if it doesn't. */

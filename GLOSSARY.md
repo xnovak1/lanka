@@ -73,6 +73,14 @@ An **Item** that changes how **Players** move but cannot kill.
 **Platform**:
 An **Item** that **Players** can stand on.
 
+**Projectile**:
+What a **Trap** fires, such as the bolt of a laser. It kills until something solid stops it, and never enters a **Safe Zone**.
+_Avoid_: Bullet, shot
+
+**Path**:
+The way that everything a **Trap** fires takes, around mirrors and up to the first **Item** or terrain that never moves or vanishes.
+_Avoid_: Beam, trajectory
+
 **Bomb**:
 An **Item** that removes placed **Items** around it and then disappears.
 

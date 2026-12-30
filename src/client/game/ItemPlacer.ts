@@ -3,11 +3,13 @@ import { definitionOf, type ItemType } from '../../shared/items/catalogue.ts';
 import { COMBOS, findCombos, type Combo } from '../../shared/items/combos/catalogue.ts';
 import type { PlacedItem, Rotation } from '../../shared/items/Item.ts';
 import { canPlace, footprint, onMap, type Placement } from '../../shared/items/placing.ts';
+import { pathOf, type Path } from '../../shared/items/projectiles.ts';
 import type { Box } from '../../shared/simulation/collision.ts';
 import type { GameMap } from '../../shared/simulation/GameMap.ts';
 import { CELL_SIZE, INK, PIXEL } from './cells.ts';
 import { ComboFigure } from './items/ComboFigure.ts';
 import { ItemFigure } from './items/ItemFigure.ts';
+import { surroundingsOf } from './items/Surroundings.ts';
 import { snap, texture } from './pixels/Art.ts';
 import { P } from './pixels/palette.ts';
 import { textPicture } from './pixels/text.ts';
@@ -73,11 +75,23 @@ export class ItemPlacer {
     const placement = this.#placement();
     const isAllowed = placement !== undefined && canPlace(this.#options.map, items, placement);
     const combos = placement && isAllowed ? combosWith(placement, items) : [];
-    const wanted = placement ? JSON.stringify([placement, isAllowed, combos]) : '';
+    const rerouted = placement && isAllowed ? this.#rerouted(placement) : [];
+    const wanted = placement ? JSON.stringify([placement, isAllowed, combos, rerouted]) : '';
     if (wanted === this.#drawnFor) return;
     this.#drawnFor = wanted;
     this.#preview?.destroy();
-    this.#preview = placement && this.#draw(placement, isAllowed, combos);
+    this.#preview = placement && this.#draw(placement, isAllowed, combos, rerouted);
+  }
+
+  /** The new ways of Projectiles that this Item would turn or stop. */
+  #rerouted(placement: Placement): Path[] {
+    const { map } = this.#options;
+    // Bombs are gone before anything is fired.
+    if (definitionOf(placement).category === 'bomb') return [];
+    return this.#items.flatMap((item) => {
+      const [before, after] = [pathOf(map, this.#items, item), pathOf(map, [...this.#items, placement], item)];
+      return JSON.stringify(before) === JSON.stringify(after) ? [] : [after];
+    });
   }
 
   #place(): void {
@@ -101,14 +115,17 @@ export class ItemPlacer {
     };
   }
 
-  #draw(placement: Placement, isAllowed: boolean, combos: readonly Combo[]): Phaser.GameObjects.Container {
+  #draw(placement: Placement, isAllowed: boolean, combos: readonly Combo[], rerouted: readonly Path[]): Phaser.GameObjects.Container {
     const color = isAllowed ? ALLOWED : NOT_ALLOWED;
     const g = this.#scene.add.graphics();
     for (const box of definitionOf(placement).reach ?? []) outline(g, onMap(placement, box), color, 0.15, 2);
     const cells = footprint(placement);
     outline(g, cells, color, 0.35, 3);
 
-    const figure = new ItemFigure(this.#scene, placement).containers;
+    for (const path of rerouted) drawWay(g, path);
+
+    const surroundings = surroundingsOf(this.#options.map, [...this.#items, placement], placement);
+    const figure = new ItemFigure(this.#scene, placement, surroundings).containers;
     for (const container of figure) container.setAlpha(isAllowed ? 0.85 : 0.5);
     const preview = this.#scene.add.container(0, 0, [g, ...figure]).setDepth(DEPTH);
     if (!isAllowed) preview.add(this.#cross(cells));
@@ -153,6 +170,17 @@ export class ItemPlacer {
 /** The Combos that an Item would form if it were placed here. */
 function combosWith(placement: Placement, items: readonly PlacedItem[]): Combo[] {
   return findCombos<Placement>([...items, placement]).filter(({ parts }) => parts.includes(placement));
+}
+
+/** A line along the way that something will fly. */
+function drawWay(g: Phaser.GameObjects.Graphics, path: Path): void {
+  g.fillStyle(COMBO, 0.9);
+  for (const { x, y, direction, length } of path) {
+    for (let along = 0; along < length * CELL_SIZE; along += 4 * PIXEL) {
+      const [left, top] = [x * CELL_SIZE + direction.x * along, y * CELL_SIZE + direction.y * along];
+      g.fillRect(left - PIXEL, top - PIXEL, 2 * PIXEL, 2 * PIXEL);
+    }
+  }
 }
 
 /** Corner brackets and a dashed edge, with a tint inside. */

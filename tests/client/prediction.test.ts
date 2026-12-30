@@ -19,7 +19,7 @@ test.each([1, 3, 6, 9])('a Player walking from the first moment moves smoothly a
 test.each([
   { type: 'fan', x: 8, y: 7, rotation: 3 },
   { type: 'spring', x: 8, y: 7, rotation: 0 },
-  // In place of the ground.
+  // On the ground.
   { type: 'ice', x: 8, y: 8, rotation: 0 },
 ] as const)('$type moves the own Player before the server answers', (placement) => {
   const sky = Array.from({ length: 7 }, () => '.'.repeat(60));

@@ -41,7 +41,7 @@ export class Match {
         offersBomb: this.#needsBombs,
         ended: (items) =>
           this.#session.moveOn(() => {
-            this.#items = explodeBombs(items);
+            this.#items = explodeBombs(this.#session.options.map, items);
             this.#startRun();
           }),
       }),

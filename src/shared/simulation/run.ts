@@ -1,7 +1,9 @@
 import { definitionOf } from '../items/catalogue.ts';
 import { COMBOS, findCombos, type Combo } from '../items/combos/catalogue.ts';
+import { icePieces, slipOn, type IcePiece } from '../items/ice.ts';
 import type { Moment, PlacedItem } from '../items/Item.ts';
 import { onMap } from '../items/placing.ts';
+import { boxesOf, pathOf, stepFlights, type Flight, type Path } from '../items/projectiles.ts';
 import type { PlayerId } from '../protocol.ts';
 import { NOTHING_HELD, type Buttons } from './buttons.ts';
 import { carryBody, type MovingSolid } from './carrying.ts';
@@ -16,6 +18,9 @@ export interface World {
   /** In the order they were placed. */
   readonly items: readonly PlacedItem[];
   readonly combos: readonly Combo<PlacedItem>[];
+  readonly ice: readonly IcePiece[];
+  /** Where Traps that fire something send it, by their id. */
+  readonly paths: ReadonlyMap<string, Path>;
   /** The solid parts of the Map. Items add theirs at every step. */
   readonly solids: readonly Box[];
 }
@@ -25,7 +30,10 @@ export interface RunState {
   /** How many steps have been simulated. */
   readonly step: number;
   readonly runners: Readonly<Record<PlayerId, Runner>>;
-  /** What Items remember, by their id. Only for those that have a `startState`. */
+  /**
+   * What Items remember, by their id. Only for those that have a `startState`, and a list of `Flight`s
+   * for those that fire something.
+   */
   readonly items: Readonly<Record<string, unknown>>;
 }
 
@@ -58,7 +66,14 @@ interface Danger {
 const RUN_STEPS = RUN_SECONDS * STEPS_PER_SECOND;
 
 export function createWorld(map: GameMap, items: readonly PlacedItem[]): World {
-  return { map, items, combos: findCombos(items), solids: [...map.terrain, ...edges(map)] };
+  return {
+    map,
+    items,
+    combos: findCombos(items),
+    ice: items.filter((item) => definitionOf(item).isCoating).flatMap((item) => icePieces(map, items, item)),
+    paths: new Map(items.filter((item) => definitionOf(item).fires).map((item) => [item.id, pathOf(map, items, item)])),
+    solids: [...map.terrain, ...edges(map)],
+  };
 }
 
 /** Spreads the Players across the start, or puts all of them in the middle of it, equally far from the finish. */
@@ -71,7 +86,8 @@ export function startRun({ map, items }: World, playerIds: readonly PlayerId[], 
     { body: bodyAt(first + spacing * index, start.y + start.height) },
   ]);
   const states = items.flatMap((item): [string, unknown][] => {
-    const { startState } = definitionOf(item);
+    const { startState, fires } = definitionOf(item);
+    if (fires) return [[item.id, []]];
     return startState === undefined ? [] : [[item.id, startState]];
   });
   return { step: 0, runners: Object.fromEntries(runners), items: Object.fromEntries(states) };
@@ -83,7 +99,8 @@ export function stepRun(world: World, state: RunState, held: Readonly<Record<Pla
   const momentOf = (item: PlacedItem): Moment => ({ step, state: state.items[item.id] });
   const moving = followSolids(world, state.items, state.step, step);
   const solids = moving.map(({ to }) => to);
-  const dangers = dangersIn(world, step, momentOf);
+  const flights = flightsAfter(world, state, step);
+  const dangers = dangersIn(world, step, momentOf, flights);
 
   const runners: Record<PlayerId, Runner> = {};
   for (const [id, runner] of Object.entries(state.runners)) {
@@ -92,7 +109,7 @@ export function stepRun(world: World, state: RunState, held: Readonly<Record<Pla
     runners[id] = { body, ...outcomeOf(world, runner, body, dangers, step) };
   }
   const running = Object.values(runners).flatMap(({ body, outcome }) => (outcome ? [] : [body]));
-  const items: Record<string, unknown> = { ...state.items };
+  const items: Record<string, unknown> = { ...state.items, ...flights };
   for (const item of world.items) {
     const { nextState } = definitionOf(item);
     if (nextState) items[item.id] = nextState(running, item, momentOf(item));
@@ -129,21 +146,50 @@ export function followSolids(
   return [...solids.map((box) => ({ from: box, to: box })), ...moving];
 }
 
-/** The dangerous boxes of all Items on the Map at one moment. */
+/** Everything in the air after a step, by the id of the Trap that fired it. */
+function flightsAfter({ items, paths }: World, state: RunState, step: number): Record<string, readonly Flight[]> {
+  if (paths.size === 0) return {};
+  const loose = items.flatMap((item) => {
+    const { isFirm, solids } = definitionOf(item);
+    if (isFirm || !solids) return [];
+    return solids({ step, state: state.items[item.id] }).map((box) => onMap(item, box));
+  });
+  return Object.fromEntries(
+    items.flatMap((item) => {
+      const { fires } = definitionOf(item);
+      if (!fires) return [];
+      const before = state.items[item.id] as readonly Flight[];
+      return [[item.id, stepFlights(fires, paths.get(item.id)!, before, loose, step)]];
+    }),
+  );
+}
+
+/** The dangerous boxes of all Items on the Map at one moment, with what they have fired. */
 function dangersOf(
-  items: readonly PlacedItem[],
+  { items, paths }: World,
   momentOf: (item: PlacedItem) => Moment,
+  flights: Readonly<Record<string, readonly Flight[]>>,
 ): { item: PlacedItem; box: Box }[] {
   return items.flatMap((item) => {
-    const boxes = definitionOf(item).danger?.(momentOf(item)) ?? [];
-    return boxes.map((box) => ({ item, box: onMap(item, box) }));
+    const { danger, fires } = definitionOf(item);
+    const moment = momentOf(item);
+    const own = (danger?.(moment) ?? []).map((box) => onMap(item, box));
+    const flying = (fires && flights[item.id])?.filter(({ stoppedAt }) => stoppedAt === undefined) ?? [];
+    const fired = flying.flatMap((flight) => boxesOf(fires!, paths.get(item.id)!, flight, moment.step));
+    return [...own, ...fired].map((box) => ({ item, box }));
   });
 }
 
 /** Everything that kills at one moment, and who gets the Trap Kill. */
-function dangersIn({ map, items, combos }: World, step: number, momentOf: (item: PlacedItem) => Moment): Danger[] {
+function dangersIn(
+  world: World,
+  step: number,
+  momentOf: (item: PlacedItem) => Moment,
+  flights: Readonly<Record<string, readonly Flight[]>>,
+): Danger[] {
+  const { map, combos } = world;
   return [
-    ...dangersOf(items, momentOf).map(({ item, box }) => {
+    ...dangersOf(world, momentOf, flights).map(({ item, box }) => {
       const combo = combos.find(({ parts }) => parts.includes(item));
       return { box, ownerIds: combo ? ownersOf(combo) : [item.ownerId] };
     }),
@@ -158,7 +204,7 @@ function ownersOf({ parts }: Combo<PlacedItem>): PlayerId[] {
 }
 
 function moveRunner(
-  { items }: World,
+  { items, ice }: World,
   { body, outcome }: Runner,
   buttons: Buttons,
   solids: readonly Box[],
@@ -171,7 +217,7 @@ function moveRunner(
     (current, item) => definitionOf(item).affect?.(current, item, momentOf(item)) ?? current,
     body,
   );
-  return stepBody(affected, buttons, solids);
+  return stepBody(slipOn(affected, ice), buttons, solids);
 }
 
 function outcomeOf(

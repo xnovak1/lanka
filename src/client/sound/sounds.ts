@@ -66,6 +66,12 @@ const SOUNDS = {
     volume: 0.1,
     wave: (t) => (((t * 210) % 1) * 2 - 1 + 0.6 * noise(t)) * Math.sin((Math.PI * t) / 0.25),
   },
+  /** A bolt that shoots away. */
+  laser: {
+    seconds: 0.18,
+    volume: 0.12,
+    wave: (t) => soft(sweep(1500, 220, 0.18, t)) * fade(t, 0.18),
+  },
 } satisfies Record<string, Sound>;
 
 export type SoundName = keyof typeof SOUNDS;
