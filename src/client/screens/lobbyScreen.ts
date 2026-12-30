@@ -1,6 +1,7 @@
 import { ROUND_COUNTS, type PlayerView, type RoundCount, type SessionView } from '../../shared/protocol.ts';
 import { element } from '../element.ts';
 import { sessionLink } from '../sessionLink.ts';
+import { playerLabel } from './playerLabel.ts';
 import type { ScreenFactory } from './Screen.ts';
 
 const CONTROLS = [
@@ -88,10 +89,9 @@ export const lobbyScreen: ScreenFactory = ({ playerId, session, send }) => {
 };
 
 function playerRow(player: PlayerView, session: SessionView, playerId: string): HTMLLIElement {
-  const swatch = element('span', { className: 'swatch' });
-  swatch.style.background = player.color;
-  const row = element('li', {}, swatch, element('span', { className: 'name' }, player.name));
-  if (player.id === session.hostId) row.append(element('span', { className: 'tag' }, 'Host'));
-  if (player.id === playerId) row.append(element('span', { className: 'tag' }, 'You'));
-  return row;
+  const tags = [
+    ...(player.id === session.hostId ? ['Host'] : []),
+    ...(player.id === playerId ? ['You'] : []),
+  ];
+  return element('li', {}, ...playerLabel(player, ...tags));
 }

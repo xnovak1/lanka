@@ -22,7 +22,7 @@ export interface OfferPanel {
  * their hand, or with undefined once it is empty.
  */
 export function createOfferPanel(playerId: PlayerId, hold: (type: ItemType | undefined) => void): OfferPanel {
-  const status = element('p', { className: 'instruction', role: 'status' });
+  const status = element('p', { className: 'instruction pill', role: 'status' });
   const cards = element('div', { className: 'offer' });
   const root = element('div', { className: 'building', hidden: true }, status, cards);
   const pictures = new Map<ItemType, string>();
