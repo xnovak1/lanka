@@ -47,7 +47,7 @@ export class Match {
   }
 
   #startRun(): void {
-    const present = this.#session.players.filter((player) => player.isConnected).map((player) => player.id);
+    const present = this.#session.present.map((player) => player.id);
     this.#enterRun({
       playerIds: this.#inRound.filter((id) => present.includes(id)),
       ended: (state) => this.#showScores(state),

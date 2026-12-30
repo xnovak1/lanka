@@ -45,6 +45,11 @@ export class Session {
     return this.#hostId;
   }
 
+  /** Everyone who is connected. */
+  get present(): Player[] {
+    return this.players.filter((player) => player.isConnected);
+  }
+
   /** Adds a Player and tells everyone, or returns why that isn't possible. */
   join(name: string, link: PlayerLink): Player | ErrorCode {
     // Not from the injected randomness, because nobody may be able to guess it.
@@ -84,7 +89,7 @@ export class Session {
     if (this.#hasEnded) return;
     player.disconnect();
     if (this.#phase.view().name === 'lobby') this.releasePlaces();
-    const present = this.players.filter((one) => one.isConnected);
+    const { present } = this;
     if (present.length === 0) {
       this.#cancelEnd = this.options.clock.setTimeout(() => {
         this.end();
@@ -121,7 +126,7 @@ export class Session {
    */
   moveOn(next: () => void): void {
     this.#phase.stop?.();
-    if (this.players.some((player) => player.isConnected)) next();
+    if (this.present.length > 0) next();
     else this.#next = next;
   }
 

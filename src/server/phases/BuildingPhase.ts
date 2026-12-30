@@ -95,7 +95,7 @@ export class BuildingPhase implements Phase {
 
   /** Waits only for those who are connected. With nobody there, the time runs on for whoever returns. */
   #endIfComplete(): void {
-    const present = this.#session.players.filter((player) => player.isConnected);
+    const { present } = this.#session;
     const isWaitedFor = ({ id }: Player) => this.#offers.has(id) && !this.#placed.has(id);
     if (present.length > 0 && !present.some(isWaitedFor)) this.#end();
   }
