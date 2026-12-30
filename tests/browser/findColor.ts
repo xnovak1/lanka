@@ -1,11 +1,14 @@
 import type { Page } from '@playwright/test';
 
+/** The canvas of the game. The Lobby has some too, with pictures of the Maps. */
+export const GAME = '.game canvas';
+
 /**
  * Where a colour is on the game's canvas, as the average position from 0 to 1, or undefined if it is nowhere.
  * Reads the canvas in the page, because a screenshot takes much longer without a graphics card.
  */
 export function findColor(page: Page, color: string): Promise<{ x: number; y: number } | undefined> {
-  return page.locator('canvas').evaluate(async (element, wanted) => {
+  return page.locator(GAME).evaluate(async (element, wanted) => {
     const game = element as HTMLCanvasElement;
     const { width, height } = game;
     const context = Object.assign(document.createElement('canvas'), { width, height }).getContext('2d', {

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
+import { MAP_IDS } from '../../src/shared/maps/catalogue.ts';
 import { TestServer } from '../support/TestServer.ts';
 
 let server: TestServer;
@@ -16,7 +17,7 @@ test('a Player creates a Session, gets a 4-letter code and becomes its Host', as
     { id: playerId, name: 'Ana', color: expect.stringMatching(/^#[0-9a-f]{6}$/) },
   ]);
   expect(session.hostId).toBe(playerId);
-  expect(session.phase).toEqual({ name: 'lobby', rounds: 20 });
+  expect(session.phase).toEqual({ name: 'lobby', rounds: 20, map: 'meadow' });
 });
 
 test('friends join with the code in any case, and everyone sees the Lobby update', async () => {
@@ -116,13 +117,46 @@ test('the Host chooses 5, 10, 15 or 20 Rounds, and everyone sees it', async () =
 
   for (const rounds of [5, 10, 15, 20] as const) {
     ana.send({ type: 'choose-rounds', rounds });
-    expect((await ben.session()).phase).toEqual({ name: 'lobby', rounds });
+    expect((await ben.session()).phase).toEqual({ name: 'lobby', rounds, map: 'meadow' });
   }
 
   ben.send({ type: 'choose-rounds', rounds: 5 });
   expect((await ben.next('error')).code).toBe('not-host');
   const cai = await server.connect();
-  expect((await cai.join(session.code, 'Cai')).session.phase).toEqual({ name: 'lobby', rounds: 20 });
+  expect((await cai.join(session.code, 'Cai')).session.phase).toEqual({ name: 'lobby', rounds: 20, map: 'meadow' });
+});
+
+test('the Host chooses a Map, and everyone sees it and plays on it', async () => {
+  const [ana, ben] = [await server.connect(), await server.connect()];
+  const { session } = await ana.create('Ana');
+  await ben.join(session.code, 'Ben');
+
+  for (const map of [...MAP_IDS, 'random', 'volcano'] as const) {
+    ana.send({ type: 'choose-map', map });
+    expect((await ben.session()).phase).toEqual({ name: 'lobby', rounds: 20, map });
+  }
+  ben.send({ type: 'choose-map', map: 'sky' });
+  expect((await ben.next('error')).code).toBe('not-host');
+  ana.sendRaw(JSON.stringify({ type: 'choose-map', map: 'toString' }));
+  expect((await ana.next('error')).code).toBe('invalid-message');
+
+  ana.send({ type: 'start' });
+  for (const player of [ana, ben]) {
+    expect((await player.session(({ phase }) => phase.name === 'building')).phase).toMatchObject({ map: 'volcano' });
+  }
+});
+
+test('chance can choose every Map', async () => {
+  const seen = new Set<string>();
+  for (let match = 0; match < 60; match++) {
+    const ana = await server.connect();
+    await ana.create('Ana');
+    ana.send({ type: 'choose-map', map: 'random' });
+    ana.send({ type: 'start' });
+    const { phase } = await ana.session((session) => session.phase.name === 'building');
+    if (phase.name === 'building') seen.add(phase.map);
+  }
+  expect([...seen].sort()).toEqual([...MAP_IDS].sort());
 });
 
 test('when the Host leaves the Lobby, the longest-present Player can start', async () => {

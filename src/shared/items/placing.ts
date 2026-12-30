@@ -1,5 +1,6 @@
 import { boxesOverlap, contains, type Box } from '../simulation/collision.ts';
 import type { GameMap } from '../simulation/GameMap.ts';
+import { liftSpace, pressSpace } from '../simulation/machines.ts';
 import { definitionOf } from './catalogue.ts';
 import { coatingPieces } from './coatings.ts';
 import type { PlacedItem, Rotation } from './Item.ts';
@@ -48,7 +49,7 @@ function firmSolidsOf(item: Placement): Box[] {
 
 /** Everything on the Map that stays solid and in its place for a whole Run. */
 export function firmSolids(map: GameMap, items: readonly Placement[]): Box[] {
-  return [...map.terrain, ...items.flatMap(firmSolidsOf)];
+  return [...map.terrain, ...map.fixtures.flatMap(firmSolidsOf), ...items.flatMap(firmSolidsOf)];
 }
 
 /**
@@ -59,6 +60,16 @@ function reachesSafeZone({ safeZones }: GameMap, placement: Placement): boolean 
   const { category, reach = [] } = definitionOf(placement);
   if (category !== 'trap' && category !== 'platform') return false;
   return reach.some((box) => safeZones.some((zone) => boxesOverlap(onMap(placement, box), zone)));
+}
+
+/** Cells that stay free above a lift, or it would press its passengers against an Item. */
+const LIFT_HEADROOM = 2;
+
+/** What belongs to the Map, and can't be built on. Items can be in an updraft. */
+function partsOf({ terrain, fixtures, lifts, presses }: GameMap): Box[] {
+  const items = fixtures.filter((item) => !definitionOf(item).isCoating);
+  const ways = lifts.map(liftSpace).map((way) => ({ ...way, y: way.y - LIFT_HEADROOM, height: way.height + LIFT_HEADROOM }));
+  return [...terrain, ...items.flatMap(spaceOf), ...ways, ...presses.map(pressSpace)];
 }
 
 /**
@@ -73,10 +84,10 @@ export function canPlace(map: GameMap, items: readonly Placement[], placement: P
   const { category, isCoating } = definitionOf(placement);
   if (isCoating) {
     const isSame = (item: Placement) => definitionOf(item).isCoating && item.rotation === placement.rotation;
-    if (items.some((item) => isSame(item) && isBlocked(footprint(item)))) return false;
+    if ([...map.fixtures, ...items].some((item) => isSame(item) && isBlocked(footprint(item)))) return false;
     return coatingPieces(map, items, placement).length > 0;
   }
-  if (map.terrain.some(isBlocked)) return false;
+  if (partsOf(map).some(isBlocked)) return false;
   if (reachesSafeZone(map, placement)) return false;
   // Bombs go over other Items, because they are meant to remove them.
   return category === 'bomb' || !items.some((item) => !definitionOf(item).isCoating && spaceOf(item).some(isBlocked));

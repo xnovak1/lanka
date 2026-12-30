@@ -32,9 +32,10 @@ src/
 ├── shared/                 # runs in both the server and the browser, and depends on neither
 │   ├── protocol.ts         # every WebSocket message
 │   ├── items/              # what Items do, one file each, and where they may be placed
+│   ├── maps/               # every Map, drawn with letters, one file each
 │   └── simulation/         # the Run in fixed steps: run.ts steps everything, movement.ts one Player,
-│                           # carrying.ts what moving solids do to them,
-│                           # tuning.ts holds the values to tune, firstMap.ts the Map
+│                           # carrying.ts what moving solids do to them, machines.ts lifts, presses,
+│                           # updrafts and lava, tuning.ts holds the values to tune
 ├── server/
 │   ├── startServer.ts      # HTTP, health check, WebSocket, shutdown
 │   ├── Connection.ts       # one browser: validation, limits, entering a Session
@@ -52,19 +53,23 @@ src/
     ├── fonts/              # the two pixel fonts, with their licences
     ├── backdrop.ts         # the empty Map behind the pages
     └── game/               # Phaser scenes and drawing, with one file per Item in items/
+        ├── looks/          # what sets the Maps apart: ground, pit and what is far behind
         └── pixels/         # the pixel art they share: colours, terrain, scenery, fire, text
 tests/
 ├── server/                 # through the WebSocket protocol
 ├── client/                 # prediction under network delay
 ├── browser/                # the smoke test
-└── support/                # TestServer, TestRun, FakePlayer, ManualClock, and delayedRun for a slow network
+└── support/                # TestServer, TestRun, FakePlayer, ManualClock, delayedRun for a slow network,
+                            # and findWay, which looks for a way to the finish
 ```
 
 - **New message:** add it to `protocol.ts`; a message from the browser also needs a parser in `parseClientMessage.ts`.
 - **Disconnecting:** during a Match a Player keeps their place, marked `away`, until the Lobby. A phase handles this in `playerLeft` and `playerReturned`. With nobody connected, a Match waits at the end of the phase (`session.moveOn`). The token of a Player goes to themselves only, never into a view or a log.
 - **New phase:** add its view to `PhaseView`, a file in `server/phases/`, its place in `Match.ts`, and its screen to `screenFor` in `client/main.ts`.
 - **Pixel art:** everything on the Map is painted in code on one grid, where a cell is 16 by 16 pixels. Paint an `Art` once with `texture` or `frames`, take the colours from `pixels/palette.ts`, and move things with `snap`. Only Traps are striped red and white.
-- **New Scenery:** add its name to `SCENERIES` in `protocol.ts` and paint it in `pixels/scenery.ts`. The server picks one at random for each Match, so everyone in it sees the same.
+- **New Map:** draw it with letters in `shared/maps/` and list it in the `catalogue.ts` there, then give it a look in `client/game/looks/looks.ts`. `drawnMap` explains the letters. The Lobby makes its picture by itself. List its ways to the finish in `maps.test.ts`, which checks that each of them can be finished.
+- **Reach of a jump:** about 3 cells up and 5 across. Leave it easier than that where Items will be in the way.
+- **New Scenery:** add its name to `SCENERIES` in `protocol.ts` and paint it in `pixels/scenery.ts`, and for the Sky Islands in `looks/backdrops.ts`. The server picks one at random for each Match, so everyone in it sees the same.
 - **New Item:** describe it in `shared/items/definitions/` and list it in `catalogue.ts`, then draw it in `client/game/items/` and list it in `drawings.ts`. The Building Phase, placing and scoring need no change.
 - **Firm Items:** set `isFirm` if its solids never move or vanish. Coatings can only lie on those, and a Path ends at them. Anything else solid stops a Projectile only while it is in the way.
 - **New coating:** set `isCoating`, say what it does to Players in `shared/items/coatings.ts`, and give it a look in `drawCoatings.ts`.

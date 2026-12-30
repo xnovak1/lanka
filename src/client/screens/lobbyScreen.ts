@@ -1,6 +1,7 @@
 import { ROUND_COUNTS, type PlayerView, type RoundCount, type SessionView } from '../../shared/protocol.ts';
 import { element } from '../element.ts';
 import { sessionLink } from '../sessionLink.ts';
+import { createMapPicker } from './mapPicker.ts';
 import { playerLabel } from './playerLabel.ts';
 import type { ScreenFactory } from './Screen.ts';
 
@@ -50,6 +51,8 @@ export const lobbyScreen: ScreenFactory = ({ playerId, session, send }) => {
     send({ type: 'choose-rounds', rounds: Number(rounds.value) as RoundCount });
   });
 
+  const maps = createMapPicker((map) => send({ type: 'choose-map', map }));
+
   const startButton = element('button', { type: 'button', className: 'primary' }, 'Start the Match');
   startButton.addEventListener('click', () => send({ type: 'start' }));
   const waiting = element('p', { className: 'waiting' }, 'Waiting for the Host to start the Match.');
@@ -64,22 +67,21 @@ export const lobbyScreen: ScreenFactory = ({ playerId, session, send }) => {
       element('span', { className: 'code' }, session.code),
       element('div', { className: 'link' }, link, copyButton),
     ),
-    element(
-      'div',
-      { className: 'columns' },
-      element('div', {}, playersHeading, players),
-      element('div', {}, element('h2', {}, 'Controls'), controls),
-    ),
-    element('div', { className: 'rounds' }, element('label', { htmlFor: 'rounds' }, 'Rounds'), rounds),
-    startButton,
-    waiting,
+    element('div', { className: 'present' }, playersHeading, players),
+    maps.root,
+    element('div', { className: 'begin' }, element('label', { htmlFor: 'rounds' }, 'Rounds'), rounds, startButton, waiting),
+    element('h2', {}, 'Controls'),
+    controls,
   );
 
   const update = (current: SessionView) => {
     playersHeading.textContent = `Players (${current.players.length})`;
     players.replaceChildren(...current.players.map((player) => playerRow(player, current, playerId)));
     const isHost = current.hostId === playerId;
-    if (current.phase.name === 'lobby') rounds.value = String(current.phase.rounds);
+    if (current.phase.name === 'lobby') {
+      rounds.value = String(current.phase.rounds);
+      maps.update(current.phase.map, isHost);
+    }
     rounds.disabled = !isHost;
     startButton.hidden = !isHost;
     waiting.hidden = isHost;

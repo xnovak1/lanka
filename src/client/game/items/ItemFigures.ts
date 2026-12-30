@@ -11,7 +11,7 @@ import { surroundingsOf } from './Surroundings.ts';
 const POP_MS = 350;
 const POP_HEIGHT = 32;
 
-/** Every Item on the Map, and the Combos they form. */
+/** Every Item on the Map with its Fixtures, and the Combos they form. */
 export class ItemFigures {
   readonly #scene: Phaser.Scene;
   readonly #map: GameMap;
@@ -31,13 +31,14 @@ export class ItemFigures {
     if (items === this.#items) return;
     const isFirst = !this.#items;
     this.#items = items;
-    const ids = new Set(items.map(({ id }) => id));
+    const all = [...this.#map.fixtures, ...items];
+    const ids = new Set(all.map(({ id }) => id));
     for (const [id, figure] of this.#figures) {
       if (ids.has(id)) continue;
       figure.destroy();
       this.#figures.delete(id);
     }
-    for (const item of items) {
+    for (const item of all) {
       const surroundings = surroundingsOf(this.#map, items, item);
       const wanted = JSON.stringify(surroundings);
       const before = this.#figures.get(item.id);

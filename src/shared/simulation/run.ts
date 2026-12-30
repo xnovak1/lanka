@@ -10,12 +10,13 @@ import { NOTHING_HELD, type Buttons } from './buttons.ts';
 import { carryBody, type MovingSolid } from './carrying.ts';
 import { boxesOverlap, type Box } from './collision.ts';
 import type { GameMap } from './GameMap.ts';
+import { feelUpdrafts, lavaAt, liftAt, pressBox } from './machines.ts';
 import { bodyAt, bodyBox, stepBody, type Body } from './movement.ts';
 
 /** What stays the same during a Run. Build it once per Run with `createWorld`. */
 export interface World {
   readonly map: GameMap;
-  /** In the order they were placed. */
+  /** The Fixtures of the Map, and then the others in the order they were placed. */
   readonly items: readonly PlacedItem[];
   readonly combos: readonly Combo<PlacedItem>[];
   /** Ice and honey. */
@@ -54,8 +55,8 @@ export interface Outcome {
   /** The step in which it happened. */
   readonly step: number;
   /**
-   * The Item Owners of what killed the Player: one for a Trap, and one or two for a Combo. Missing if it
-   * was the pit.
+   * The Item Owners of what killed the Player: one for a Trap, one or two for a Combo, and none for a part of
+   * the Map. Missing if it was the pit.
    */
   readonly trapOwnerIds?: readonly PlayerId[];
 }
@@ -65,14 +66,15 @@ interface Danger {
   readonly ownerIds: readonly PlayerId[];
 }
 
-export function createWorld(map: GameMap, items: readonly PlacedItem[]): World {
+export function createWorld(map: GameMap, placed: readonly PlacedItem[]): World {
+  const items = [...map.fixtures, ...placed];
   return {
     map,
     items,
-    combos: findCombos(items),
+    combos: findCombos(placed),
     portals: portalEnds(items),
-    coatings: items.filter((item) => definitionOf(item).isCoating).flatMap((item) => coatingPieces(map, items, item)),
-    paths: new Map(items.filter((item) => definitionOf(item).fires).map((item) => [item.id, pathOf(map, items, item)])),
+    coatings: items.filter((item) => definitionOf(item).isCoating).flatMap((item) => coatingPieces(map, placed, item)),
+    paths: new Map(items.filter((item) => definitionOf(item).fires).map((item) => [item.id, pathOf(map, placed, item)])),
     solids: [...map.terrain, ...edges(map)],
   };
 }
@@ -125,7 +127,7 @@ export function isRunOver({ runners }: RunState): boolean {
 
 /** Everything solid at one step, and where it was at another. */
 export function followSolids(
-  { solids, items }: World,
+  { map, solids, items }: World,
   remembered: RunState['items'],
   fromStep: number,
   toStep: number,
@@ -139,12 +141,14 @@ export function followSolids(
       return { from: before[index] ? onMap(item, before[index]) : to, to };
     });
   });
-  return [...solids.map((box) => ({ from: box, to: box })), ...moving];
+  const lifts = map.lifts.map((lift) => ({ from: liftAt(lift, fromStep), to: liftAt(lift, toStep) }));
+  return [...solids.map((box) => ({ from: box, to: box })), ...lifts, ...moving];
 }
 
 /** Everything in the air after a step, by the id of the Trap that fired it. */
-function flightsAfter({ items, paths }: World, state: RunState, step: number): Record<string, readonly Flight[]> {
+function flightsAfter({ map, items, paths }: World, state: RunState, step: number): Record<string, readonly Flight[]> {
   if (paths.size === 0) return {};
+  const lifts = map.lifts.map((lift) => liftAt(lift, step));
   const loose = items.flatMap((item) => {
     const { isFirm, solids } = definitionOf(item);
     if (isFirm || !solids) return [];
@@ -155,7 +159,7 @@ function flightsAfter({ items, paths }: World, state: RunState, step: number): R
       const { fires } = definitionOf(item);
       if (!fires) return [];
       const before = state.items[item.id] as readonly Flight[];
-      return [[item.id, stepFlights(fires, paths.get(item.id)!, before, loose, step)]];
+      return [[item.id, stepFlights(fires, paths.get(item.id)!, before, [...lifts, ...loose], step)]];
     }),
   );
 }
@@ -189,6 +193,7 @@ function dangersIn(
       const combo = combos.find(({ parts }) => parts.includes(item));
       return { box, ownerIds: combo ? ownersOf(combo) : [item.ownerId] };
     }),
+    ...map.presses.map((press) => ({ box: pressBox(press, step), ownerIds: [] })),
     ...combos.flatMap((combo) =>
       (COMBOS[combo.type].danger?.(combo.parts, map, step) ?? []).map((box) => ({ box, ownerIds: ownersOf(combo) })),
     ),
@@ -200,7 +205,7 @@ function ownersOf({ parts }: Combo<PlacedItem>): PlayerId[] {
 }
 
 function moveRunner(
-  { items, coatings, portals }: World,
+  { map, items, coatings, portals }: World,
   { body, outcome }: Runner,
   buttons: Buttons,
   solids: readonly Box[],
@@ -211,7 +216,7 @@ function moveRunner(
   if (outcome) return stepBody(body, NOTHING_HELD, solids);
   const affected = items.reduce(
     (current, item) => definitionOf(item).affect?.(current, item, momentOf(item)) ?? current,
-    body,
+    feelUpdrafts(body, map.updrafts),
   );
   const moved = stepBody(feelCoatings(affected, coatings), buttons, solids);
   return warp(moved, portals, body.inPortal ?? false);
@@ -225,7 +230,7 @@ function outcomeOf(
   step: number,
 ): Pick<Runner, 'outcome'> {
   if (outcome) return { outcome };
-  if (body.y > map.height) return { outcome: { type: 'died', step } };
+  if (body.y > lavaAt(map, step)) return { outcome: { type: 'died', step } };
   const box = bodyBox(body);
   // Whoever touches several Traps at once dies to the one placed first.
   const danger = dangers.find((danger) => boxesOverlap(box, danger.box));

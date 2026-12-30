@@ -1,5 +1,6 @@
 import { ITEMS, type ItemType } from '../shared/items/catalogue.ts';
 import type { Rotation } from '../shared/items/Item.ts';
+import { MAPS, type MapId } from '../shared/maps/catalogue.ts';
 import { ROUND_COUNTS, type ClientMessage } from '../shared/protocol.ts';
 import { BUTTONS, type Button } from '../shared/simulation/buttons.ts';
 
@@ -19,6 +20,7 @@ const parsers: Parsers = {
     const rounds = ROUND_COUNTS.find((count) => count === fields.rounds);
     return rounds && { type: 'choose-rounds', rounds };
   },
+  'choose-map': ({ map }) => (map === 'random' || isMapId(map) ? { type: 'choose-map', map } : undefined),
   start: () => ({ type: 'start' }),
   place: ({ item, x, y, rotation }) =>
     isItemType(item) && Number.isSafeInteger(x) && Number.isSafeInteger(y) && isRotation(rotation)
@@ -33,6 +35,10 @@ const parsers: Parsers = {
 
 function isItemType(value: unknown): value is ItemType {
   return typeof value === 'string' && Object.hasOwn(ITEMS, value);
+}
+
+function isMapId(value: unknown): value is MapId {
+  return typeof value === 'string' && Object.hasOwn(MAPS, value);
 }
 
 function isRotation(value: unknown): value is Rotation {

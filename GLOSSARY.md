@@ -45,11 +45,19 @@ _Avoid_: Overtime, tiebreak
 ### The map
 
 **Map**:
-The original level: its terrain, pit, start, finish and **Safe Zones**, without any **Items**.
+The original level: its terrain, pit, start, finish, **Safe Zones**, **Fixtures** and **Machines**, without any **Items**. The **Host** chooses one of seven for a **Match**, or leaves it to chance.
 _Avoid_: Level, stage
 
+**Fixture**:
+A part of the **Map** that works like an **Item**, such as a conveyor belt that is already there. Nobody owns it, no **Bomb** removes it, and it is part of no **Combo**.
+_Avoid_: Built-in item
+
+**Machine**:
+A part of the **Map** that moves, or that moves **Players**: a lift, a press, an updraft or rising lava. Presses and lava kill, but nobody gets points for that.
+_Avoid_: Mechanism, hazard
+
 **Scenery**:
-What is behind the **Map**: day, dusk or night. It is chosen at random for each **Match** and has no effect on play.
+The time of day behind the **Map**: day, dusk or night. It is chosen at random for each **Match** and has no effect on play. Only **Maps** under the open sky show it.
 _Avoid_: Background, theme
 
 **Safe Zone**:

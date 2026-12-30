@@ -2,31 +2,35 @@ import type Phaser from 'phaser';
 import type { Scenery } from '../../shared/protocol.ts';
 import type { GameMap } from '../../shared/simulation/GameMap.ts';
 import { CELL } from './cells.ts';
+import type { Look } from './looks/Look.ts';
 import { type Art, dither, frames, picture, texture } from './pixels/Art.ts';
 import { LAVA_FRAMES, LAVA_HEIGHT, paintLava } from './pixels/lava.ts';
 import { P } from './pixels/palette.ts';
-import { paintScenery } from './pixels/scenery.ts';
 import { paintTerrain } from './pixels/terrain.ts';
 
 const LAVA_FRAME_MS = 170;
 const FLAG_FRAMES = 4;
 
-/** Draws the scenery, the pit, the start, the finish and the terrain. Only the lava and the flags move. */
-export function drawMap(scene: Phaser.Scene, map: GameMap, scenery: Scenery): void {
+/** Draws what is behind the Map, the pit, the start, the finish and the terrain. Only the pit and the flags move. */
+export function drawMap(scene: Phaser.Scene, map: GameMap, look: Look, scenery: Scenery): void {
   const [width, height] = [map.width * CELL, map.height * CELL];
-  picture(scene, texture(scene, 'scenery', width, height, (art) => paintScenery(art, scenery)));
-  const lavaFrames = frames(scene, 'lava', LAVA_FRAMES, width, LAVA_HEIGHT, paintLava);
+  picture(scene, texture(scene, 'scenery', width, height, (art) => look.paintBackdrop(art, scenery)));
+  const lavaFrames = frames(scene, 'lava', LAVA_FRAMES, width, LAVA_HEIGHT, (art, frame) => paintLava(art, frame, look.pit));
   const lava = picture(scene, lavaFrames[0]!, 0, height - LAVA_HEIGHT);
 
   const { start, finish } = map;
-  picture(scene, texture(scene, 'start', 40, 44, paintStart), start.x * CELL - 2, (start.y + start.height) * CELL - 44);
+  picture(scene, texture(scene, 'start', 40, 44, (art) => paintStart(art, look.sign)), start.x * CELL - 2, (start.y + start.height) * CELL - 44);
   const [gateWidth, gateHeight] = [finish.width * CELL + 8, finish.height * CELL + 10];
   const [left, floor] = [finish.x * CELL - 4, (finish.y + finish.height) * CELL];
   picture(scene, texture(scene, 'finish', gateWidth, gateHeight, paintFinish), left, floor - gateHeight);
   const flagFrames = frames(scene, 'flag', FLAG_FRAMES, 14, 12, paintFlag);
   const flags = [left + 2, left + gateWidth - 5].map((x) => picture(scene, flagFrames[0]!, x, floor - gateHeight - 10));
 
-  picture(scene, texture(scene, 'terrain', width, height, (art) => paintTerrain(art, map)));
+  const terrain = texture(scene, 'terrain', width, height, (art) => {
+    paintTerrain(art, map, look.terrain);
+    look.decorate?.(art);
+  });
+  picture(scene, terrain);
 
   let ticks = 0;
   scene.time.addEvent({
@@ -40,21 +44,27 @@ export function drawMap(scene: Phaser.Scene, map: GameMap, scenery: Scenery): vo
   });
 }
 
+const ARROWS: Record<Look['sign'], readonly string[]> = {
+  right: ['.........G....', '.........GG...', 'GGGGGGGGGGGG..', 'GGGGGGGGGGGGG.', 'GGGGGGGGGGGG..', '.........GG...', '.........G....'],
+  up: ['......G.......', '.....GGG......', '....GGGGG.....', '...GGGGGGG....', '.....GGG......', '.....GGG......', '.....GGG......'],
+  both: ['..G.......G...', '.GG.......GG..', 'GGGGGGGGGGGGG.', 'GGGGGGGGGGGGG.', 'GGGGGGGGGGGGG.', '.GG.......GG..', '..G.......G...'],
+};
+
 /** A wooden signpost with an arrow along the route, and a lantern. */
-function paintStart(art: Art): void {
+function paintStart(art: Art, sign: Look['sign']): void {
   const floor = art.height;
   art.rect(8, 12, 4, floor - 12, P.wood1);
   art.rect(8, 12, 1, floor - 12, P.wood2);
   art.rect(11, 12, 1, floor - 12, P.wood0);
-  // The board ends in a point.
+  // The board ends in a point if the way leads there.
   for (let y = 0; y < 15; y++) {
-    const tip = 7 - Math.abs(y - 7);
+    const tip = sign === 'right' ? 7 - Math.abs(y - 7) : 0;
     for (let x = 2; x < 29 + tip; x++) {
       const grain = (y === 5 || y === 10) && x % 9 !== 4;
       art.dot(x, 4 + y, y === 0 ? P.wood4 : y > 12 ? P.wood1 : grain ? P.wood2 : P.wood3);
     }
   }
-  const arrow = ['.........G....', '.........GG...', 'GGGGGGGGGGGG..', 'GGGGGGGGGGGGG.', 'GGGGGGGGGGGG..', '.........GG...', '.........G....'];
+  const arrow = ARROWS[sign];
   art.rows(arrow.map((row) => row.replaceAll('G', 'S')), { S: P.wood0 }, 10, 9);
   art.rows(arrow, { G: P.leaf1 }, 10, 8);
   for (const [x, y] of [[4, 6], [4, 16]] as const) art.dot(x, y, P.wood0);

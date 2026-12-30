@@ -5,6 +5,7 @@ import type { Rotation } from '../../src/shared/items/Item.ts';
 import type { Button } from '../../src/shared/simulation/buttons.ts';
 import { drawnMap } from '../../src/shared/simulation/GameMap.ts';
 import type { Body } from '../../src/shared/simulation/movement.ts';
+import { liftAt } from '../../src/shared/simulation/machines.ts';
 import { createWorld } from '../../src/shared/simulation/run.ts';
 import { delayedRun, largestError, type Shown } from '../support/delayedRun.ts';
 
@@ -61,4 +62,16 @@ test.each([1, 6, 12])('a Platform that crumbles under someone else breaks in tim
   // Ana's start may reach the server late, which moves her sideways. It breaks at the same step for both.
   for (const { body, truth } of frames) expect(body.y).toBeCloseTo(truth.y, 2);
   expect(frames.at(-1)!.body.y).toBeGreaterThan(LEDGE + 2);
+});
+
+test.each([1, 6, 12])('a lift of the Map carries everyone smoothly at %i steps of delay', (delay) => {
+  const lift = { from: { x: 0, y: 5, width: 4, height: 1 }, dx: 0, dy: -3, secondsOneWay: 2 };
+  const map = drawnMap(['.......', '.......', '.......', '.......', '.S...F.', '....###', '.......'], { lifts: [lift] });
+  const frames = delayedRun({ world: createWorld(map, []), frames: 400, delay: () => delay, ana: () => [], ben: () => [] })
+    // Once the browser has learned how long messages take.
+    .filter(({ frame }) => frame > 120 && frame < 360);
+  expect(largestError(frames)).toBeLessThan(0.02);
+  for (const { body, ben, step } of frames) {
+    for (const { y } of [body, ben!]) expect(y).toBeCloseTo(liftAt(lift, step).y, 2);
+  }
 });

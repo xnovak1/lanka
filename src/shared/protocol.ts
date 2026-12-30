@@ -2,6 +2,7 @@
 
 import type { ItemType } from './items/catalogue.ts';
 import type { PlacedItem, Rotation } from './items/Item.ts';
+import type { MapId } from './maps/catalogue.ts';
 import type { Button } from './simulation/buttons.ts';
 import type { RunState } from './simulation/run.ts';
 
@@ -18,7 +19,11 @@ export const ROUND_COUNTS = [5, 10, 15, 20] as const;
 export type RoundCount = (typeof ROUND_COUNTS)[number];
 export const DEFAULT_ROUNDS: RoundCount = 20;
 
-/** What can be behind the Map. Every Match has one of them, and it changes nothing about how the Match plays. */
+/** What the Host can choose: a Map, or to leave it to chance when the Match starts. */
+export type MapChoice = MapId | 'random';
+export const DEFAULT_MAP: MapChoice = 'meadow';
+
+/** What can be behind a Map under the open sky. Every Match has one of them, and it changes nothing about how the Match plays. */
 export const SCENERIES = ['day', 'dusk', 'night'] as const;
 export type Scenery = (typeof SCENERIES)[number];
 
@@ -35,6 +40,7 @@ export type ClientMessage =
   | { type: 'rejoin'; code: string; token: string }
   /** Only from the Host, in the Lobby. */
   | { type: 'choose-rounds'; rounds: RoundCount }
+  | { type: 'choose-map'; map: MapChoice }
   | { type: 'start' }
   /** Places an Item from the Player's Offer. `x` and `y` are its top left cell, however it is turned. */
   | { type: 'place'; item: ItemType; x: number; y: number; rotation: Rotation }
@@ -107,14 +113,14 @@ export interface PlayerView {
 
 /** What everyone may know about the current phase of a Session, tagged by `name`. */
 export type PhaseView =
-  | { name: 'lobby'; rounds: RoundCount }
+  | { name: 'lobby'; rounds: RoundCount; map: MapChoice }
   /** `msLeft` counts from when the message was sent, and `placed` lists who has placed their Item. */
   | ({ name: 'building'; msLeft: number; placed: PlayerId[] } & RoundView)
   /** Sudden Death comes after the last Round, and has its number. */
   | ({ name: 'run'; suddenDeath?: true } & RoundView)
   | ({ name: 'scores'; scores: RoundScore[] } & RoundView)
   /** The end of a Match, and whether Sudden Death was played. Everyone with rank 1 has won. */
-  | { name: 'final'; standings: Standing[]; suddenDeath?: true; scenery: Scenery };
+  | { name: 'final'; standings: Standing[]; suddenDeath?: true; map: MapId; scenery: Scenery };
 
 /** What every phase of a Round has in common. */
 export interface RoundView {
@@ -123,7 +129,8 @@ export interface RoundView {
   rounds: number;
   /** Everything placed in this Match that is still on the Map, oldest first. */
   items: readonly PlacedItem[];
-  /** The same for the whole Match. */
+  /** These are the same for the whole Match. */
+  map: MapId;
   scenery: Scenery;
 }
 

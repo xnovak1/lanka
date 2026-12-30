@@ -2,9 +2,10 @@ import Phaser from 'phaser';
 import { blastAreas } from '../../shared/items/bombs.ts';
 import type { ItemType } from '../../shared/items/catalogue.ts';
 import type { PlacedItem } from '../../shared/items/Item.ts';
+import { MAPS, type MapId } from '../../shared/maps/catalogue.ts';
 import type { PlayerId, SessionView } from '../../shared/protocol.ts';
 import type { Button, Buttons } from '../../shared/simulation/buttons.ts';
-import { FIRST_MAP } from '../../shared/simulation/firstMap.ts';
+import type { GameMap } from '../../shared/simulation/GameMap.ts';
 import type { Body } from '../../shared/simulation/movement.ts';
 import { createWorld, type Runner, type RunState, type World } from '../../shared/simulation/run.ts';
 import { PredictedRunner } from '../netcode/PredictedRunner.ts';
@@ -19,10 +20,12 @@ import { drawBuildingGuides } from './drawBuildingGuides.ts';
 import { drawDeath } from './drawDeath.ts';
 import { drawExplosion } from './drawExplosion.ts';
 import { drawFinish } from './drawFinish.ts';
+import { drawMachines } from './drawMachines.ts';
 import { drawMap } from './drawMap.ts';
 import { ItemPlacer } from './ItemPlacer.ts';
 import { ItemFigures } from './items/ItemFigures.ts';
 import { takeItemPictures } from './items/itemPictures.ts';
+import { LOOKS } from './looks/looks.ts';
 import { readButtons } from './readButtons.ts';
 import { RunEvents, type RunEvent } from './RunEvents.ts';
 
@@ -40,11 +43,15 @@ export interface GameContext extends SessionContext {
 
 /** Shows a Round on the Map, and sends what the Player at this screen does. */
 export class RoundScene extends Phaser.Scene {
+  /** The same for the whole Match, and with that for as long as this Scene exists. */
+  readonly map: GameMap;
+  readonly #mapId: MapId;
   readonly #playerId: PlayerId;
   readonly #context: GameContext;
   #held: ItemType | undefined;
   #placer: ItemPlacer | undefined;
   #items!: ItemFigures;
+  #showMachines!: (step?: number) => void;
   #guides!: Phaser.GameObjects.Container;
   #world!: World;
   /** Lasts for all Runs, because the delay does. */
@@ -66,13 +73,17 @@ export class RoundScene extends Phaser.Scene {
     this.#playerId = context.playerId;
     this.#session = context.session;
     this.#context = context;
+    const { phase } = context.session;
+    // Only the Lobby has none, and it isn't shown here.
+    this.#mapId = 'map' in phase && phase.map !== 'random' ? phase.map : 'meadow';
+    this.map = MAPS[this.#mapId].map;
     this.#ahead = new SendAhead(context.roundTrip);
     this.#prepareRun();
   }
 
   /** Every Run starts again at step 0, so nothing may be left of the one before. */
   #prepareRun(): void {
-    this.#world = createWorld(FIRST_MAP, this.#placedItems);
+    this.#world = createWorld(this.map, this.#placedItems);
     const send = (step: number, held: Button[]) => this.#context.send({ type: 'input', step, held });
     this.#own = new PredictedRunner(this.#playerId, this.#world, send, this.#ahead);
     this.#others = new ReplayedRunners();
@@ -84,12 +95,13 @@ export class RoundScene extends Phaser.Scene {
     this.#sounds = new GameSounds(this.sound, this.cache);
     this.#sounds.mute(this.#isMuted);
     const { phase } = this.#session;
-    // Only the Lobby has none, and it isn't shown here.
-    if ('scenery' in phase) drawMap(this, FIRST_MAP, phase.scenery);
-    this.#guides = drawBuildingGuides(this, FIRST_MAP);
-    this.#items = new ItemFigures(this, FIRST_MAP);
+    const look = LOOKS[this.#mapId];
+    if ('scenery' in phase) drawMap(this, this.map, look, phase.scenery);
+    this.#showMachines = drawMachines(this, this.map, look.pit);
+    this.#guides = drawBuildingGuides(this, this.map);
+    this.#items = new ItemFigures(this, this.map);
     this.#placer = new ItemPlacer(this, {
-      map: FIRST_MAP,
+      map: this.map,
       place: ({ type: item, x, y, rotation }) => this.#context.send({ type: 'place', item, x, y, rotation }),
       putBack: this.#context.putBack,
     });
@@ -159,6 +171,7 @@ export class RoundScene extends Phaser.Scene {
     const others = this.#others.at(now);
     const shown = isRunning ? (this.#own.moment ?? others?.moment) : this.#latest;
     this.#items.show(shown);
+    this.#showMachines(shown?.step);
     this.#guides.setVisible(name === 'building');
     this.#placer!.update(this.#placedItems);
 
@@ -192,6 +205,8 @@ export class RoundScene extends Phaser.Scene {
         return this.#sounds?.play('fire');
       case 'sawed':
         return this.#sounds?.play('saw');
+      case 'stamped':
+        return this.#play('press', event.press.x + event.press.width / 2, 0.5);
       case 'fired':
         return this.#sounds?.play('laser');
     }
@@ -203,7 +218,7 @@ export class RoundScene extends Phaser.Scene {
 
   /** Plays a sound from the side of the Map where it comes from. `x` is in cells. */
   #play(name: SoundName, x: number, volume = 1): void {
-    this.#sounds?.play(name, { volume, side: (2 * x) / FIRST_MAP.width - 1 });
+    this.#sounds?.play(name, { volume, side: (2 * x) / this.map.width - 1 });
   }
 
   #draw(runners: Readonly<Record<PlayerId, Runner>>): void {

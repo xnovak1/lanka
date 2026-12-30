@@ -34,16 +34,16 @@ function paintNight(art: Art): void {
 }
 
 /** Even stripes of flat colour, from the top down to the pit. */
-function paintBands(art: Art, colors: readonly number[]): void {
+export function paintBands(art: Art, colors: readonly number[]): void {
   const height = Math.ceil(400 / colors.length);
   art.fill((_x, y) => colors[Math.min(colors.length - 1, Math.floor(y / height))]);
 }
 
-function paintDisc(art: Art, middleX: number, middleY: number, radius: number, color: number): void {
+export function paintDisc(art: Art, middleX: number, middleY: number, radius: number, color: number): void {
   art.fill((x, y) => (Math.hypot(x - middleX, y - middleY) < radius ? color : undefined));
 }
 
-function paintCloud(art: Art, middle: number, bottom: number, size: number, color: number): void {
+export function paintCloud(art: Art, middle: number, bottom: number, size: number, color: number): void {
   const puffs = [[-26, 9], [-10, 17], [10, 13], [27, 8]] as const;
   art.fill((x, y) =>
     y <= bottom && puffs.some(([dx, radius]) => Math.hypot((x - middle - dx * size) / 1.3, y - bottom) < radius * size)

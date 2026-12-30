@@ -103,7 +103,7 @@ test('points are shown for 5 seconds, then everyone runs again from the start', 
   const { scenery } = run.phase;
   expect(await phase(ana!, 'building')).toMatchObject({ round: 2, rounds: 20, scenery });
   run.server.clock.advance(20_000);
-  expect(await phase(ana!, 'run')).toEqual({ name: 'run', round: 2, rounds: 20, items: [], scenery });
+  expect(await phase(ana!, 'run')).toEqual({ name: 'run', round: 2, rounds: 20, items: [], map: 'meadow', scenery });
   run.server.clock.advance(34);
   expect((await ana!.next('run')).state).toEqual(start);
 });
@@ -133,7 +133,7 @@ test('a whole Match leads to final standings, then back to the same Lobby to pla
     await run.play(40, ...moves.map((held) => [...held]));
     await run.play(200, ['right'], ['left'], ['right']);
     const { scores, items: _, ...rest } = await phase(ana!, 'scores');
-    expect(rest).toEqual({ name: 'scores', round, rounds: 5, scenery });
+    expect(rest).toEqual({ name: 'scores', round, rounds: 5, map: 'meadow', scenery });
     const first = scores.find(({ place }) => place === 1);
     expect(first).toMatchObject({ player: { id: run.ids[early] }, gained: 150 });
     if (round < 5) await run.next();
@@ -141,7 +141,7 @@ test('a whole Match leads to final standings, then back to the same Lobby to pla
 
   run.server.clock.advance(5000);
   const { standings, ...final } = await phase(ana!, 'final');
-  expect(final).toEqual({ name: 'final', scenery });
+  expect(final).toEqual({ name: 'final', map: 'meadow', scenery });
   expect(standings.map(({ player, points, rank }) => [player.name, points, rank])).toEqual([
     ['Player 3', 3 * 150 + 2 * 130, 1],
     ['Player 1', 2 * 150 + 3 * 130, 2],
@@ -159,4 +159,24 @@ test('a whole Match leads to final standings, then back to the same Lobby to pla
   const { scores, round } = await phase(ana!, 'scores');
   expect(round).toBe(1);
   expect(scores.map(({ points }) => points)).toEqual([150, 0, 0]);
+});
+
+test('chance never picks the Map of the Match before', async () => {
+  // Such luck would always lead to the first Map, which is the Meadow.
+  run = await TestRun.start({ map: FINISH_OR_PIT, rounds: 5, random: () => 0 });
+  const [ana] = run.players;
+  ana!.send({ type: 'choose-map', map: 'sky' });
+  for (const expected of ['volcano', 'meadow']) {
+    for (let round = 1; round <= 5; round++) {
+      await run.play(240, ['right']);
+      if (round < 5) await run.next();
+    }
+    run.server.clock.advance(5000);
+    await phase(ana!, 'final');
+    run.server.clock.advance(10_000);
+    await ana!.session((session) => session.phase.name === 'lobby');
+    ana!.send({ type: 'choose-map', map: 'random' });
+    await run.playAgain();
+    expect(run.phase.map).toBe(expected);
+  }
 });
