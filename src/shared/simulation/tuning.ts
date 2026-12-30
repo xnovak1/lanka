@@ -87,15 +87,22 @@ export const SAW_SECONDS = 1.2;
 /** What a laser fires. Between two bolts there is room for a Player to pass. */
 export const LASER = { everySeconds: 1, speed: 14, length: 0.9, width: 0.25 } as const;
 
-/** What a press of a Map does in turn, starting with the first. Its head always hangs this far out of the ceiling. */
+/**
+ * What a press of a Map does in turn, starting with the first. Players can stand on the ledges of its head, which
+ * are what is wider than the rod on either side. It goes up slowly enough to jump off before it is at the ceiling.
+ * Everything begins at an even step, when the server broadcasts, or whoever rides on it would be drawn beside it.
+ */
 export const PRESS = {
-  waitSeconds: 1.1,
-  warningSeconds: 0.4,
-  dropSeconds: 0.12,
-  downSeconds: 0.35,
-  riseSeconds: 0.63,
+  waitSeconds: 50 / STEPS_PER_SECOND,
+  warningSeconds: 24 / STEPS_PER_SECOND,
+  dropSeconds: 8 / STEPS_PER_SECOND,
+  downSeconds: 22 / STEPS_PER_SECOND,
+  riseSeconds: 54 / STEPS_PER_SECOND,
   headHeight: 0.75,
+  ledge: 0.5,
 } as const;
+/** A press pushes aside whoever is under or on it by no more than this. */
+export const PRESS_BRUSH = 0.25;
 
 /** What a flamethrower does in turn, starting with the first. */
 export const FIRE = { offSeconds: 2.1, burningSeconds: 1.2 } as const;

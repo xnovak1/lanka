@@ -10,7 +10,7 @@ import { NOTHING_HELD, type Buttons } from './buttons.ts';
 import { carryBody, type MovingSolid } from './carrying.ts';
 import { boxesOverlap, type Box } from './collision.ts';
 import type { GameMap } from './GameMap.ts';
-import { feelUpdrafts, lavaAt, liftAt, pressBox } from './machines.ts';
+import { feelUpdrafts, isCrushed, lavaAt, liftAt, pressHead, pressRod } from './machines.ts';
 import { bodyAt, bodyBox, stepBody, type Body } from './movement.ts';
 
 /** What stays the same during a Run. Build it once per Run with `createWorld`. */
@@ -104,9 +104,14 @@ export function stepRun(world: World, state: RunState, held: Readonly<Record<Pla
   const solids = moving.map(({ to }) => to);
   const flights = flightsAfter(world, state, step);
   const dangers = dangersIn(world, step, momentOf, flights);
+  const heads = headsOf(world.map, state.step, step);
 
   const runners: Record<PlayerId, Runner> = {};
   for (const [id, runner] of Object.entries(state.runners)) {
+    if (!runner.outcome && heads.some((head) => isCrushed(runner.body, head, solids))) {
+      runners[id] = { body: runner.body, outcome: { type: 'died', step, trapOwnerIds: [] } };
+      continue;
+    }
     const carried = runner.outcome?.type === 'died' ? runner : { ...runner, body: carryBody(runner.body, moving) };
     const body = moveRunner(world, carried, held[id] ?? NOTHING_HELD, solids, momentOf);
     runners[id] = { body, ...outcomeOf(world, runner, body, dangers, step) };
@@ -142,13 +147,28 @@ export function followSolids(
     });
   });
   const lifts = map.lifts.map((lift) => ({ from: liftAt(lift, fromStep), to: liftAt(lift, toStep) }));
-  return [...solids.map((box) => ({ from: box, to: box })), ...lifts, ...moving];
+  const rods = map.presses.map((press) => ({ from: pressRod(press, fromStep), to: pressRod(press, toStep) }));
+  return [
+    ...solids.map((box) => ({ from: box, to: box })),
+    ...lifts,
+    ...rods,
+    ...headsOf(map, fromStep, toStep),
+    ...moving,
+  ];
+}
+
+/** The heads of all presses at one step, and where they were at another. */
+function headsOf({ presses }: GameMap, fromStep: number, toStep: number): MovingSolid[] {
+  return presses.map((press) => ({ from: pressHead(press, fromStep), to: pressHead(press, toStep) }));
 }
 
 /** Everything in the air after a step, by the id of the Trap that fired it. */
 function flightsAfter({ map, items, paths }: World, state: RunState, step: number): Record<string, readonly Flight[]> {
   if (paths.size === 0) return {};
-  const lifts = map.lifts.map((lift) => liftAt(lift, step));
+  const machines = [
+    ...map.lifts.map((lift) => liftAt(lift, step)),
+    ...map.presses.flatMap((press) => [pressRod(press, step), pressHead(press, step)]),
+  ];
   const loose = items.flatMap((item) => {
     const { isFirm, solids } = definitionOf(item);
     if (isFirm || !solids) return [];
@@ -159,7 +179,7 @@ function flightsAfter({ map, items, paths }: World, state: RunState, step: numbe
       const { fires } = definitionOf(item);
       if (!fires) return [];
       const before = state.items[item.id] as readonly Flight[];
-      return [[item.id, stepFlights(fires, paths.get(item.id)!, before, [...lifts, ...loose], step)]];
+      return [[item.id, stepFlights(fires, paths.get(item.id)!, before, [...machines, ...loose], step)]];
     }),
   );
 }
@@ -193,7 +213,6 @@ function dangersIn(
       const combo = combos.find(({ parts }) => parts.includes(item));
       return { box, ownerIds: combo ? ownersOf(combo) : [item.ownerId] };
     }),
-    ...map.presses.map((press) => ({ box: pressBox(press, step), ownerIds: [] })),
     ...combos.flatMap((combo) =>
       (COMBOS[combo.type].danger?.(combo.parts, map, step) ?? []).map((box) => ({ box, ownerIds: ownersOf(combo) })),
     ),

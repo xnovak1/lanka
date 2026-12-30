@@ -53,7 +53,7 @@ A part of the **Map** that works like an **Item**, such as a conveyor belt that 
 _Avoid_: Built-in item
 
 **Machine**:
-A part of the **Map** that moves, or that moves **Players**: a lift, a press, an updraft or rising lava. Presses and lava kill, but nobody gets points for that.
+A part of the **Map** that moves, or that moves **Players**: a lift, a press, an updraft or rising lava. Lava kills whoever it reaches, and a press only those it comes down on: **Players** can stand on it. Nobody gets points for either.
 _Avoid_: Mechanism, hazard
 
 **Scenery**:

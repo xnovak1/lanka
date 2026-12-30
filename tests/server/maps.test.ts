@@ -35,8 +35,10 @@ const ROUTES: Record<MapId, Record<string, readonly Box[]>> = {
     high: [at(14, 10), at(28, 9)],
   },
   temple: {
-    left: [at(4, 16), at(8, 7)],
-    right: [at(42, 17), at(38, 7)],
+    'left, by the outer wall': [at(5, 15, 3)],
+    'left, by the disc': [at(9, 14, 4)],
+    'right, by the outer wall': [at(40, 15, 3)],
+    'right, by the disc': [at(35, 14, 4)],
   },
 };
 
@@ -67,4 +69,14 @@ test.each(MAP_IDS)('the start and the finish of %s have ground below them, and n
   }
   // All of them fill the same window.
   expect([map.width, map.height]).toEqual([48, 27]);
+});
+
+test('both ways around the temple are the same', () => {
+  const { terrain, start, finish, fixtures, width } = MAPS.temple.map;
+  const mirrored = ({ x, width: size, ...box }: Box) => ({ ...box, width: size, x: width - x - size });
+  const cells = (boxes: readonly Box[]) =>
+    boxes.flatMap(({ x, y, width: w, height: h }) => Array.from({ length: w * h }, (_, i) => `${x + (i % w)},${y + Math.floor(i / w)}`)).sort();
+  expect(cells(terrain.map(mirrored))).toEqual(cells(terrain));
+  expect([start, finish].map(mirrored)).toEqual([start, finish]);
+  expect(fixtures).toEqual([]);
 });

@@ -1,8 +1,9 @@
 import { backAndForth } from '../items/backAndForth.ts';
-import { boxesOverlap, type Box } from './collision.ts';
+import type { MovingSolid } from './carrying.ts';
+import { boxesOverlap, moveBox, type Box } from './collision.ts';
 import type { GameMap } from './GameMap.ts';
 import { bodyBox, type Body } from './movement.ts';
-import { PRESS, STEPS_PER_SECOND } from './tuning.ts';
+import { PRESS, PRESS_BRUSH, STEPS_PER_SECOND } from './tuning.ts';
 
 /** A solid floor that goes back and forth between two places. */
 export interface Lift {
@@ -14,7 +15,7 @@ export interface Lift {
   readonly secondsOneWay: number;
 }
 
-/** Comes down again and again, and kills whoever it touches. */
+/** A head on a rod that comes down again and again. It is solid, and kills only those it crushes. */
 export interface Press {
   readonly x: number;
   /** The ceiling it hangs from. */
@@ -57,11 +58,31 @@ export function pressAt({ delaySeconds }: Press, step: number): { motion: PressM
   return { motion: 'moving', down: 1 - (seconds - downSeconds) / riseSeconds };
 }
 
-/** Everything of a press that is below the ceiling. */
-export function pressBox(press: Press, step: number): Box {
+/** The wide end of a press, which Players can stand on and be crushed by. */
+export function pressHead(press: Press, step: number): Box {
   const { x, y, width, reach } = press;
-  const height = PRESS.headHeight + (reach - PRESS.headHeight) * pressAt(press, step).down;
-  return { x, y, width, height };
+  const { headHeight } = PRESS;
+  return { x, y: y + (reach - headHeight) * pressAt(press, step).down, width, height: headHeight };
+}
+
+/** What the head hangs from. */
+export function pressRod(press: Press, step: number): Box {
+  const { x, y, width } = press;
+  return { x: x + PRESS.ledge, y, width: width - 2 * PRESS.ledge, height: pressHead(press, step).y - y };
+}
+
+/**
+ * Whether the head of a press moves into a body that can't get out of its way: down onto someone on the ground,
+ * or up with someone on it who is already at the ceiling. It doesn't matter how the body touches it otherwise.
+ */
+export function isCrushed(body: Body, { from, to }: MovingSolid, solids: readonly Box[]): boolean {
+  const box = bodyBox(body);
+  const isDown = to.y > from.y;
+  const isAhead = isDown ? box.y + box.height > from.y + from.height : box.y < from.y;
+  if (to.y === from.y || !isAhead || !boxesOverlap(box, to)) return false;
+  const shared = Math.min(box.x + box.width, to.x + to.width) - Math.max(box.x, to.x);
+  const way = isDown ? to.y + to.height - box.y : to.y - box.y - box.height;
+  return shared > PRESS_BRUSH && moveBox(box, 0, way, solids).hitY;
 }
 
 /** What a press takes up of the Map at one time or another. */

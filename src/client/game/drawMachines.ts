@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 import type { Box } from '../../shared/simulation/collision.ts';
 import type { GameMap } from '../../shared/simulation/GameMap.ts';
-import { lavaAt, liftAt, pressAt, pressBox, type Lift, type Press } from '../../shared/simulation/machines.ts';
+import { lavaAt, liftAt, pressAt, pressHead, type Lift, type Press } from '../../shared/simulation/machines.ts';
 import { FAN_RISE_SPEED, PRESS, STEPS_PER_SECOND } from '../../shared/simulation/tuning.ts';
 import { CELL, CELL_SIZE, PIXEL } from './cells.ts';
 import type { PitLook } from './looks/Look.ts';
@@ -102,7 +102,7 @@ function drawLift(scene: Phaser.Scene, lift: Lift): (step: number) => void {
   };
 }
 
-/** A heavy striped head on a piston, which trembles before it drops. */
+/** A heavy head on a rod, which trembles before it drops. Striped below, where it kills, with a tread on its ledges. */
 function drawPress(scene: Phaser.Scene, press: Press): (step: number) => void {
   const [w, headHeight, reach] = [press.width * CELL, PRESS.headHeight * CELL, press.reach * CELL];
   const [left, top] = [press.x * CELL, press.y * CELL];
@@ -111,7 +111,8 @@ function drawPress(scene: Phaser.Scene, press: Press): (step: number) => void {
     art.fill((x, y) => ((x + y) % 8 < 4 ? P.danger : P.white), 0.55);
   });
   picture(scene, mark, left, top + Math.ceil(press.reach) * CELL - 5).setDepth(WIND_DEPTH);
-  const rodWidth = w - 12;
+  const ledge = PRESS.ledge * CELL;
+  const rodWidth = w - 2 * ledge;
   const rod = texture(scene, `press-rod-${press.width}-${press.reach}`, rodWidth, reach, (art) => {
     art.fill((x, y) => {
       if (x === 0 || x === rodWidth - 1) return P.ink;
@@ -120,24 +121,25 @@ function drawPress(scene: Phaser.Scene, press: Press): (step: number) => void {
     });
   });
   const head = texture(scene, `press-head-${press.width}`, w, headHeight, (art) => {
-    art.rect(1, 1, w - 2, headHeight - 2, P.stone2);
-    art.rect(1, 1, w - 2, 1, P.stone4);
-    art.rect(1, 2, w - 2, 1, P.stone3);
-    for (let y = 4; y < headHeight - 1; y++) for (let x = 1; x < w - 1; x++) art.dot(x, y, (x + y) % 10 < 5 ? P.danger : P.white);
+    // The same colours as a lift, because both can be stood on.
+    art.rect(1, 1, w - 2, 1, P.ember5);
+    art.rect(1, 2, w - 2, 2, P.gold);
+    art.rect(1, 4, w - 2, 1, P.ink);
+    for (let y = 5; y < headHeight - 1; y++) for (let x = 1; x < w - 1; x++) art.dot(x, y, (x + y) % 10 < 5 ? P.danger : P.white);
     art.rect(1, headHeight - 2, w - 2, 1, P.blood);
     art.outline(P.ink);
     for (const x of [0, w - 1]) art.rect(x, 0, 1, headHeight, P.ink);
     art.rect(0, 0, w, 1, P.ink);
     art.rect(0, headHeight - 1, w, 1, P.ink);
   });
-  const piston = picture(scene, rod, left + 6, top).setDepth(PRESS_DEPTH);
+  const piston = picture(scene, rod, left + ledge, top).setDepth(PRESS_DEPTH);
   const block = picture(scene, head, left, top).setDepth(PRESS_DEPTH);
   return (step) => {
-    const down = Math.round((pressBox(press, step).height - PRESS.headHeight) * CELL);
+    const down = Math.round((pressHead(press, step).y - press.y) * CELL);
     const shake = pressAt(press, step).motion === 'warning' ? (Math.floor(step / 3) % 2 === 0 ? 1 : -1) : 0;
     block.setPosition((left + shake) * PIXEL, (top + down) * PIXEL);
     // Only the lower end of the piston has come out of the ceiling.
-    piston.setCrop(0, reach - down, rodWidth, down).setPosition((left + 6 + shake) * PIXEL, (top + down - reach) * PIXEL);
+    piston.setCrop(0, reach - down, rodWidth, down).setPosition((left + ledge + shake) * PIXEL, (top + down - reach) * PIXEL);
   };
 }
 
