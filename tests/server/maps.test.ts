@@ -16,9 +16,10 @@ const ROUTES: Record<MapId, Record<string, readonly Box[]>> = {
     right: [at(41, 14), at(38, 11)],
   },
   mine: {
-    left: [at(1, 12), at(6, 17), at(2, 22)],
-    'crumbling floors': [at(17, 12), at(23, 17), at(31, 21)],
-    shaft: [at(43, 12), at(38, 22)],
+    'around the ends': [at(43, 12, 3), at(2, 20, 3)],
+    'first crumbling floor': [at(33, 11), at(2, 20, 3)],
+    'second crumbling floor': [at(43, 12, 3), at(13, 19)],
+    'both crumbling floors': [at(33, 11), at(13, 19)],
   },
   sky: {
     high: [at(16, 6), at(29, 3)],

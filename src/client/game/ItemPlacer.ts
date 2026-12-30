@@ -4,9 +4,11 @@ import { COMBOS, findCombos, type Combo } from '../../shared/items/combos/catalo
 import type { PlacedItem, Rotation } from '../../shared/items/Item.ts';
 import { canPlace, footprint, onMap, spaceOf, type Placement } from '../../shared/items/placing.ts';
 import { linkPortals } from '../../shared/items/portals.ts';
+import type { Aim } from '../../shared/protocol.ts';
 import type { Box } from '../../shared/simulation/collision.ts';
 import type { GameMap } from '../../shared/simulation/GameMap.ts';
 import { CELL_SIZE, INK, PIXEL } from './cells.ts';
+import { labelAbove, outline } from './drawMarks.ts';
 import { ComboFigure } from './items/ComboFigure.ts';
 import { ItemFigure } from './items/ItemFigure.ts';
 import { surroundingsOf } from './items/Surroundings.ts';
@@ -24,6 +26,8 @@ export interface ItemPlacerOptions {
   map: GameMap;
   /** The Player clicked where the Item can go. */
   place(placement: Placement): void;
+  /** Called in every frame with where the Item would go now, allowed or not. */
+  aim(aim: Aim | undefined): void;
   /** The Player wants to choose again. */
   putBack(): void;
 }
@@ -73,6 +77,7 @@ export class ItemPlacer {
   update(items: readonly PlacedItem[]): void {
     this.#items = items;
     const placement = this.#placement();
+    this.#options.aim(placement);
     const isAllowed = placement !== undefined && canPlace(this.#options.map, items, placement);
     const combos = placement && isAllowed ? combosWith(placement, items) : [];
     const wanted = placement ? JSON.stringify([placement, isAllowed, combos]) : '';
@@ -93,7 +98,7 @@ export class ItemPlacer {
   }
 
   /** Where the Item would go, with its middle as close to the mouse as whole cells allow. */
-  #placement(): Placement | undefined {
+  #placement(): Aim | undefined {
     const type = this.#type;
     if (!type || !this.#pointer) return undefined;
     const rotation = (this.#turns % definitionOf({ type }).rotations) as Rotation;
@@ -134,15 +139,8 @@ export class ItemPlacer {
   #combo(combo: Combo, placement: Placement): Phaser.GameObjects.GameObject[] {
     const g = this.#scene.add.graphics();
     for (const part of combo.parts) if (part !== placement) outline(g, footprint(part), COMBO, 0.25, 4);
-    const { x, y, width, height } = footprint(placement);
-    const isAtTop = y < 2;
-    const label = this.#scene.add
-      .image((x + width / 2) * CELL_SIZE, (isAtTop ? y + height : y) * CELL_SIZE, textPicture(this.#scene, `${COMBOS[combo.type].name}!`, P.gold, P.ember0))
-      .setScale(PIXEL)
-      .setOrigin(0.5, isAtTop ? 0 : 1);
-    // Keeps it on the Map.
-    const margin = label.displayWidth / 2 + 4;
-    label.setX(snap(Phaser.Math.Clamp(label.x, margin, this.#options.map.width * CELL_SIZE - margin)));
+    const text = textPicture(this.#scene, `${COMBOS[combo.type].name}!`, P.gold, P.ember0);
+    const label = labelAbove(this.#scene, this.#options.map, footprint(placement), text);
     return [new ComboFigure(this.#scene, combo, this.#options.map).container, g, label];
   }
 
@@ -167,20 +165,4 @@ export class ItemPlacer {
 /** The Combos that an Item would form if it were placed here. */
 function combosWith(placement: Placement, items: readonly PlacedItem[]): Combo[] {
   return findCombos<Placement>([...items, placement]).filter(({ parts }) => parts.includes(placement));
-}
-
-/** Corner brackets and a dashed edge, with a tint inside. */
-function outline(g: Phaser.GameObjects.Graphics, box: Box, color: number, alpha: number, thickness: number): void {
-  const [x, y] = [box.x * CELL_SIZE, box.y * CELL_SIZE];
-  const [width, height] = [box.width * CELL_SIZE, box.height * CELL_SIZE];
-  g.fillStyle(color, alpha).fillRect(x, y, width, height);
-  const line = thickness > 2 ? 2 * PIXEL : PIXEL;
-  const dash = 4 * PIXEL;
-  g.fillStyle(color);
-  for (let along = 0; along < width; along += 2 * dash) {
-    for (const edge of [y, y + height - line]) g.fillRect(x + along, edge, dash, line).fillRect(x + width - along - dash, edge, dash, line);
-  }
-  for (let along = 0; along < height; along += 2 * dash) {
-    for (const edge of [x, x + width - line]) g.fillRect(edge, y + along, line, dash).fillRect(edge, y + height - along - dash, line, dash);
-  }
 }

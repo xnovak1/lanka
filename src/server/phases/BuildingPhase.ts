@@ -1,8 +1,9 @@
 import { definitionOf, type ItemType } from '../../shared/items/catalogue.ts';
 import type { PlacedItem } from '../../shared/items/Item.ts';
-import { canPlace } from '../../shared/items/placing.ts';
+import { canPlace, footprint } from '../../shared/items/placing.ts';
 import { linkPortals } from '../../shared/items/portals.ts';
-import type { ClientMessage, PhaseView, PlayerId, RoundView } from '../../shared/protocol.ts';
+import type { Aim, ClientMessage, PhaseView, PlayerId, RoundView } from '../../shared/protocol.ts';
+import { boxesOverlap } from '../../shared/simulation/collision.ts';
 import type { GameMap } from '../../shared/simulation/GameMap.ts';
 import { BUILDING_SECONDS } from '../../shared/simulation/tuning.ts';
 import { drawOffers } from '../drawOffer.ts';
@@ -28,6 +29,8 @@ export class BuildingPhase implements Phase {
   readonly #options: BuildingOptions;
   readonly #offers: Map<PlayerId, readonly ItemType[]>;
   readonly #placed = new Set<PlayerId>();
+  /** Where those who hold an Item over the Map would place it. */
+  readonly #aims = new Map<PlayerId, Aim>();
   readonly #endsAt: number;
   readonly #cancel: () => void;
   #items: readonly PlacedItem[];
@@ -54,6 +57,7 @@ export class BuildingPhase implements Phase {
       items: this.#items,
       msLeft: this.#endsAt - this.#session.options.clock.now(),
       placed: [...this.#placed],
+      aims: Object.fromEntries(this.#aims),
     };
   }
 
@@ -63,13 +67,17 @@ export class BuildingPhase implements Phase {
 
   handle(player: Player, message: PhaseMessage): void {
     if (message.type === 'place') this.#place(player, message);
+    if (message.type === 'aim') this.#aim(player, message.aim);
   }
 
-  playerLeft(): void {
+  playerLeft(player: Player): void {
+    this.#setAim(player, undefined);
     this.#endIfComplete();
   }
 
   playerReturned(player: Player): void {
+    // Their new page has nothing in its hand yet.
+    this.#setAim(player, undefined);
     if (!this.#placed.has(player.id)) this.#sendOffer(player);
     this.#endIfComplete();
   }
@@ -85,7 +93,7 @@ export class BuildingPhase implements Phase {
 
   #place(player: Player, { item: type, x, y, rotation }: Extract<ClientMessage, { type: 'place' }>): void {
     if (this.#placed.has(player.id)) return;
-    if (!this.#offers.get(player.id)?.includes(type) || rotation >= definitionOf({ type }).rotations) {
+    if (!this.#isOffered(player, { type, rotation })) {
       player.send({ type: 'error', code: 'invalid-message' });
       return;
     }
@@ -97,8 +105,31 @@ export class BuildingPhase implements Phase {
     const id = `${player.id}-${this.#options.view.round}`;
     this.#items = linkPortals([...this.#items, { id, type, x, y, rotation, ownerId: player.id }]);
     this.#placed.add(player.id);
+    this.#aims.delete(player.id);
     this.#session.broadcastSession();
     this.#endIfComplete();
+  }
+
+  #aim(player: Player, aim: Aim | undefined): void {
+    // May still be on its way when the Item has been placed.
+    if (this.#placed.has(player.id)) return;
+    if (aim && !this.#isOffered(player, aim)) {
+      player.send({ type: 'error', code: 'invalid-message' });
+      return;
+    }
+    const { width, height } = this.#options.map;
+    const isOnMap = aim && boxesOverlap(footprint(aim), { x: 0, y: 0, width, height });
+    this.#setAim(player, isOnMap ? aim : undefined);
+  }
+
+  #setAim(player: Player, aim: Aim | undefined): void {
+    if (aim) this.#aims.set(player.id, aim);
+    else if (!this.#aims.delete(player.id)) return;
+    this.#session.broadcast({ type: 'aim', playerId: player.id, aim }, player);
+  }
+
+  #isOffered(player: Player, { type, rotation }: Pick<Aim, 'type' | 'rotation'>): boolean {
+    return this.#offers.get(player.id)?.includes(type) === true && rotation < definitionOf({ type }).rotations;
   }
 
   /** Waits only for those who are connected. With nobody there, the time runs on for whoever returns. */

@@ -71,6 +71,10 @@ _Avoid_: Part, object, block
 The three random **Items** from which one **Player** picks in a **Building Phase**.
 _Avoid_: Hand, choices
 
+**Aim**:
+An **Item** that a **Player** holds over the **Map** but hasn't placed yet. Everyone sees it move and turn, with that **Player**'s name.
+_Avoid_: Cursor, ghost, preview
+
 **Trap**:
 An **Item** that can kill.
 _Avoid_: Hazard

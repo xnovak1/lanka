@@ -78,6 +78,78 @@ test('everyone sees a placed Item at once, with its owner', async () => {
   }
 });
 
+describe('an Aim', () => {
+  const aim = { type: 'plank', x: 4, y: 0, rotation: 0 } as const;
+
+  test('is seen by the others as it moves, turns and goes away', async () => {
+    const [ana, ben, cai] = await startBuilding(3, only('plank'));
+    // On a Safe Zone too, where the Item can't be placed.
+    for (const next of [aim, { ...aim, x: 5 }, { ...aim, x: 5, rotation: 1 }, { ...aim, x: 0, y: 3 }, undefined] as const) {
+      ana!.player.send({ type: 'aim', aim: next });
+      for (const { player } of [ben!, cai!]) {
+        expect(await player.next('aim')).toEqual({ type: 'aim', playerId: ana!.id, ...(next && { aim: next }) });
+      }
+    }
+    await ana!.player.settled();
+    expect(ana!.player.hasUnread('aim')).toBe(false);
+  });
+
+  test('is known to whoever joins later', async () => {
+    server = await TestServer.start({ map: MAP, ...only('plank') });
+    const { code, players, ids } = await server.gather(1);
+    players[0]!.send({ type: 'start' });
+    await players[0]!.next('offer');
+    players[0]!.send({ type: 'aim', aim });
+    await players[0]!.settled();
+    const { session } = await (await server.connect()).join(code, 'Late');
+    expect(session.phase).toMatchObject({ aims: { [ids[0]!]: aim } });
+  });
+
+  test('ends when the Item is placed, even if another is still on its way', async () => {
+    const [ana, ben] = await startBuilding(2, only('plank'));
+    ana!.player.send({ type: 'aim', aim });
+    await ben!.player.next('aim');
+    ana!.player.send({ type: 'place', item: 'plank', x: 4, y: 0, rotation: 0 });
+    ana!.player.send({ type: 'aim', aim });
+    expect((await building(ben!.player)).aims).toEqual({});
+    await ana!.player.settled();
+    await ben!.player.settled();
+    expect(ben!.player.hasUnread('aim')).toBe(false);
+  });
+
+  test('ends when the Player disconnects', async () => {
+    const [ana, ben] = await startBuilding(2, only('plank'));
+    ana!.player.send({ type: 'aim', aim });
+    await ben!.player.next('aim');
+    ana!.player.disconnect();
+    expect(await ben!.player.next('aim')).toEqual({ type: 'aim', playerId: ana!.id });
+  });
+
+  test('ends when the Player goes on in another tab', async () => {
+    server = await TestServer.start({ map: MAP, ...only('plank') });
+    const { code, players, ids, tokens } = await server.gather(2);
+    players[0]!.send({ type: 'start' });
+    await players[0]!.next('offer');
+    players[0]!.send({ type: 'aim', aim });
+    await players[1]!.next('aim');
+    await (await server.connect()).rejoin(code, tokens[0]!);
+    expect(await players[1]!.next('aim')).toEqual({ type: 'aim', playerId: ids[0] });
+  });
+
+  test('is refused for Items that were not offered, or cannot be turned that way', async () => {
+    const [ana, ben] = await startBuilding(2, only('plank'));
+    for (const wrong of [{ ...aim, type: 'block' }, { ...aim, rotation: 2 }] as const) {
+      ana!.player.send({ type: 'aim', aim: wrong });
+      expect((await ana!.player.next('error')).code).toBe('invalid-message');
+    }
+    // Too far away to be seen.
+    ana!.player.send({ type: 'aim', aim: { ...aim, x: 1e9 } });
+    await ana!.player.settled();
+    await ben!.player.settled();
+    expect(ben!.player.hasUnread('aim')).toBe(false);
+  });
+});
+
 test('the first to claim a cell keeps it, and the other can try elsewhere', async () => {
   const [ana, ben] = await startBuilding(2, only('plank', 'block'));
   ana!.player.send({ type: 'place', item: 'plank', x: 4, y: 1, rotation: 0 });

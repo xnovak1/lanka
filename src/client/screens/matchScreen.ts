@@ -3,6 +3,7 @@ import type { SessionView } from '../../shared/protocol.ts';
 import { element } from '../element.ts';
 import type { LankaGame } from '../game/createGame.ts';
 import { ERROR_MESSAGES } from '../messages.ts';
+import { withAim } from '../netcode/withAim.ts';
 import { onMuteChange } from '../sound/mutePreference.ts';
 import { createHud } from './hud.ts';
 import { createOfferPanel } from './offerPanel.ts';
@@ -59,6 +60,11 @@ export const matchScreen: ScreenFactory = (context) => {
     message(message) {
       if (message.type === 'offer') building.offer(message.items);
       if (message.type === 'error') building.refused(ERROR_MESSAGES[message.code]);
+      if (message.type === 'aim') {
+        // Only the Map shows it.
+        session = withAim(session, message);
+        game?.update(session);
+      }
       if (message.type !== 'run') return;
       game?.receive(message);
       hud.receive(message);
