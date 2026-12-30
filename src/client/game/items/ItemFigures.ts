@@ -2,7 +2,7 @@ import type Phaser from 'phaser';
 import { findCombos } from '../../../shared/items/combos/catalogue.ts';
 import type { PlacedItem } from '../../../shared/items/Item.ts';
 import type { GameMap } from '../../../shared/simulation/GameMap.ts';
-import type { RunState } from '../../../shared/simulation/run.ts';
+import type { ItemsMoment } from '../../../shared/simulation/run.ts';
 import { ComboFigure } from './ComboFigure.ts';
 import { ItemFigure } from './ItemFigure.ts';
 
@@ -43,7 +43,7 @@ export class ItemFigures {
   }
 
   /** Shows them at one moment of a Run, or at its start. */
-  show(moment?: Pick<RunState, 'step' | 'items'>): void {
+  show(moment?: ItemsMoment): void {
     for (const [id, figure] of this.#figures) figure.show(moment?.step, moment?.items[id]);
     for (const combo of this.#combos) combo.show(moment?.step);
   }

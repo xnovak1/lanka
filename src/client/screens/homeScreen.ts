@@ -1,5 +1,6 @@
-import { CODE_LENGTH, MAX_NAME_LENGTH, type ClientMessage } from '../../shared/protocol.ts';
+import { CODE_LENGTH, MAX_NAME_LENGTH, type EntryMessage } from '../../shared/protocol.ts';
 import { element } from '../element.ts';
+import type { Place } from '../savedPlace.ts';
 
 export interface HomeScreen {
   readonly root: HTMLElement;
@@ -7,11 +8,14 @@ export interface HomeScreen {
   fail(message: string): void;
 }
 
-/** Where a Player types a name, then creates a Session or joins one. */
+/** Where a Player types a name, then creates a Session or joins one, or returns to the one they were in. */
 export function homeScreen(options: {
   code: string;
   message: string;
-  enter(message: ClientMessage): void;
+  enter(message: EntryMessage): void;
+  /** The place that this browser has in a Session, if any. */
+  savedPlace(): Place | undefined;
+  returnTo(place: Place): void;
 }): HomeScreen {
   const invited = options.code !== '';
 
@@ -37,17 +41,35 @@ export function homeScreen(options: {
     'Create a Session',
   );
   const joinButton = element('button', { type: 'button', className: invited ? 'primary' : '' }, 'Join');
-  const buttons = [createButton, joinButton];
+  const returnButton = element('button', { type: 'button', className: 'return' });
+  const buttons = [createButton, joinButton, returnButton];
 
-  const enter = (entry: ClientMessage) => {
+  /** The place can go while this page is shown. */
+  const showReturn = () => {
+    const place = options.savedPlace();
+    returnButton.hidden = !place;
+    if (place) returnButton.textContent = `Return to Session ${place.code} as ${place.name}`;
+  };
+  showReturn();
+
+  const wait = () => {
     message.textContent = '';
     for (const button of buttons) button.disabled = true;
+  };
+  const enter = (entry: EntryMessage) => {
+    wait();
     options.enter(entry);
   };
   const create = () => enter({ type: 'create', name: name.value });
   const join = () => enter({ type: 'join', code: code.value, name: name.value });
   createButton.addEventListener('click', create);
   joinButton.addEventListener('click', join);
+  returnButton.addEventListener('click', () => {
+    const place = options.savedPlace();
+    if (!place) return showReturn();
+    wait();
+    options.returnTo(place);
+  });
 
   const form = element(
     'form',
@@ -76,11 +98,13 @@ export function homeScreen(options: {
       element('h1', {}, 'Lanka'),
       element('p', {}, 'Race your friends across a Map you fill with Traps.'),
       message,
+      returnButton,
       form,
     ),
     fail(text) {
       message.textContent = text;
       for (const button of buttons) button.disabled = false;
+      showReturn();
     },
   };
 }

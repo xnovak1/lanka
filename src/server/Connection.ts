@@ -1,8 +1,8 @@
 import type { WebSocket } from 'ws';
-import type { ClientMessage, ErrorCode, ServerMessage } from '../shared/protocol.ts';
+import type { ClientMessage, EntryMessage, ErrorCode, ServerMessage } from '../shared/protocol.ts';
 import type { Clock } from './Clock.ts';
 import { parseClientMessage } from './parseClientMessage.ts';
-import { cleanName, nameProblem } from './playerName.ts';
+import { cleanName, nameProblem } from '../shared/playerName.ts';
 import type { Player, PlayerLink } from './Player.ts';
 import type { Session } from './Session.ts';
 import { RateLimiter } from './RateLimiter.ts';
@@ -49,7 +49,9 @@ export class Connection implements PlayerLink {
   }
 
   #handle(message: ClientMessage): void {
-    if (message.type === 'create' || message.type === 'join' || message.type === 'rejoin') {
+    if (message.type === 'ping') {
+      this.send({ type: 'pong' });
+    } else if (message.type === 'create' || message.type === 'join' || message.type === 'rejoin') {
       if (this.#seat) this.#fail('invalid-message');
       else this.#enterSession(message);
     } else if (this.#seat) {
@@ -59,7 +61,7 @@ export class Connection implements PlayerLink {
     }
   }
 
-  #enterSession(message: Extract<ClientMessage, { type: 'create' | 'join' | 'rejoin' }>): void {
+  #enterSession(message: EntryMessage): void {
     if (message.type === 'rejoin') {
       const session = this.#sessions.find(message.code);
       if (session) this.#takeSeat(session, session.rejoin(message.token, this));

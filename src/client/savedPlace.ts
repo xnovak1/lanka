@@ -32,8 +32,3 @@ export function savedPlace(): Place | undefined {
 export function forgetPlace({ token }: Place): void {
   if (savedPlace()?.token === token) localStorage.removeItem(KEY);
 }
-
-/** Codes can be typed in any case and with spaces around them. */
-export function isSameCode(a: string, b: string): boolean {
-  return a.trim().toUpperCase() === b.trim().toUpperCase();
-}

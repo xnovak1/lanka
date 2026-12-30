@@ -3,7 +3,7 @@ import type { ItemType } from '../../shared/items/catalogue.ts';
 import type { ServerMessage, SessionView } from '../../shared/protocol.ts';
 import { FIRST_MAP } from '../../shared/simulation/firstMap.ts';
 import { CELL_SIZE } from './cells.ts';
-import { RunScene, type GameContext } from './RunScene.ts';
+import { RoundScene, type GameContext } from './RoundScene.ts';
 
 export interface LankaGame {
   update(session: SessionView): void;
@@ -16,7 +16,7 @@ export interface LankaGame {
 }
 
 export function createGame(parent: HTMLElement, context: GameContext): LankaGame {
-  const run = new RunScene(context);
+  const round = new RoundScene(context);
   const game = new Phaser.Game({
     type: Phaser.AUTO,
     backgroundColor: '#a9defa',
@@ -31,13 +31,13 @@ export function createGame(parent: HTMLElement, context: GameContext): LankaGame
       width: FIRST_MAP.width * CELL_SIZE,
       height: FIRST_MAP.height * CELL_SIZE,
     },
-    scene: [run],
+    scene: [round],
   });
   return {
-    update: (session) => run.show(session),
-    receive: (message) => run.receive(message.state, message.newestInput),
-    hold: (type) => run.hold(type),
-    mute: (isMuted) => run.mute(isMuted),
+    update: (session) => round.show(session),
+    receive: (message) => round.receive(message.state, message.newestInput),
+    hold: (type) => round.hold(type),
+    mute: (isMuted) => round.mute(isMuted),
     destroy: () => game.destroy(true),
   };
 }

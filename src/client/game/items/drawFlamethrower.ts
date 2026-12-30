@@ -3,11 +3,9 @@ import { flameLength } from '../../../shared/items/combos/flamethrower.ts';
 import { fireAt } from '../../../shared/items/definitions/fireplace.ts';
 import { CELL_SIZE, INK } from '../cells.ts';
 import type { ComboDrawing } from './comboDrawings.ts';
+import { FLAME, spark } from './fire.ts';
 
 const MIDDLE = CELL_SIZE / 2;
-const ORANGE = 0xf4511e;
-const AMBER = 0xffa726;
-const PALE = 0xfff3a8;
 /** Pixels between the points along the edge of the flames. */
 const DETAIL = 6;
 
@@ -18,7 +16,7 @@ export const drawFlamethrower: ComboDrawing = (scene, figure, [fan], map) => {
   const jet = scene.add.graphics({ y: -MIDDLE });
   const nozzle = scene.add.graphics({ y: -MIDDLE });
   nozzle.fillStyle(INK).fillRoundedRect(-14, 0, 28, 9, 3);
-  nozzle.fillStyle(AMBER).fillRoundedRect(-11, 2.5, 22, 4, 2);
+  nozzle.fillStyle(FLAME.amber).fillRoundedRect(-11, 2.5, 22, 4, 2);
   figure.add(
     scene.add
       .container((fan.x + 0.5) * CELL_SIZE, (fan.y + 0.5) * CELL_SIZE, [jet, nozzle])
@@ -31,7 +29,7 @@ export const drawFlamethrower: ComboDrawing = (scene, figure, [fan], map) => {
     const fire = fireAt(step);
     if (fire === 'burning') return burn(jet, length, step);
     // A trace of how far the flames will reach.
-    flames(jet, ORANGE, 0.3, 26, length, 0);
+    flames(jet, FLAME.orange, 0.3, 26, length, 0);
     if (fire === 'warning') warn(jet, length, step);
   };
 };
@@ -39,22 +37,21 @@ export const drawFlamethrower: ComboDrawing = (scene, figure, [fan], map) => {
 function burn(g: Phaser.GameObjects.Graphics, length: number, step: number): void {
   const flicker = Math.sin(step * 0.55) * 0.04;
   flames(g, INK, 1, 32, length, step);
-  flames(g, ORANGE, 1, 26, length - 3, step);
-  flames(g, AMBER, 1, 17, length * (0.82 + flicker), step + 4);
-  flames(g, PALE, 1, 8, length * (0.55 - flicker), step + 8);
+  flames(g, FLAME.orange, 1, 26, length - 3, step);
+  flames(g, FLAME.amber, 1, 17, length * (0.82 + flicker), step + 4);
+  flames(g, FLAME.pale, 1, 8, length * (0.55 - flicker), step + 8);
 }
 
 function warn(g: Phaser.GameObjects.Graphics, length: number, step: number): void {
   const pilot = Math.min(length, 20 + Math.sin(step * 0.9) * 3);
   flames(g, INK, 1, 22, pilot, step);
-  flames(g, AMBER, 1, 16, pilot - 3, step);
+  flames(g, FLAME.amber, 1, 16, pilot - 3, step);
   const sparks = Math.ceil(length / 20);
   for (let i = 0; i < sparks; i++) {
     const along = (step / 40 + i / sparks) % 1;
     const x = Math.sin(i * 2.4 + along * 7) * 8;
     const y = -4 - along * (length - 8);
-    g.fillStyle(INK).fillCircle(x, y, 4 - along);
-    g.fillStyle(0xffd54f).fillCircle(x, y, 2.6 - along * 0.8);
+    spark(g, x, y, 4 - along, 2.6 - along * 0.8);
   }
 }
 

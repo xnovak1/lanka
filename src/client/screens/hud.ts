@@ -31,8 +31,8 @@ export interface Hud {
 export function createHud(playerId: PlayerId): Hud {
   const round = element('span', { className: 'round' });
   const countdown = element('span', { className: 'countdown', role: 'timer' });
-  const outcome = element('p', { className: 'outcome', role: 'status' });
-  const root = element('div', { className: 'hud' }, element('div', { className: 'bar' }, round, countdown), outcome);
+  const outcome = element('p', { className: 'outcome pill', role: 'status' });
+  const root = element('div', { className: 'hud' }, element('div', { className: 'bar pill' }, round, countdown), outcome);
 
   const showSeconds = (seconds: number) => {
     setText(countdown, String(seconds));

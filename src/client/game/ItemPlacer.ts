@@ -6,6 +6,7 @@ import { canPlace, footprint, onMap, type Placement } from '../../shared/items/p
 import type { Box } from '../../shared/simulation/collision.ts';
 import type { GameMap } from '../../shared/simulation/GameMap.ts';
 import { CELL_SIZE } from './cells.ts';
+import { mapLabel } from './mapLabel.ts';
 import { ComboFigure } from './items/ComboFigure.ts';
 import { ItemFigure } from './items/ItemFigure.ts';
 
@@ -119,17 +120,12 @@ export class ItemPlacer {
     for (const part of combo.parts) if (part !== placement) outline(g, footprint(part), COMBO, 0.25, 4);
     const { x, y, width, height } = footprint(placement);
     const isAtTop = y < 2;
-    const label = this.#scene.add
-      .text((x + width / 2) * CELL_SIZE, (isAtTop ? y + height : y) * CELL_SIZE, `${COMBOS[combo.type].name}!`, {
-        fontFamily: '"Trebuchet MS", sans-serif',
-        fontSize: 22,
-        fontStyle: 'bold',
-        color: '#c43e00',
-        stroke: '#fffdf6',
-        strokeThickness: 6,
-        resolution: 2,
-      })
-      .setOrigin(0.5, isAtTop ? -0.2 : 1.2);
+    const [middle, edge] = [(x + width / 2) * CELL_SIZE, (isAtTop ? y + height : y) * CELL_SIZE];
+    const label = mapLabel(this.#scene, middle, edge, `${COMBOS[combo.type].name}!`, {
+      color: '#c43e00',
+      size: 22,
+      edge: 6,
+    }).setOrigin(0.5, isAtTop ? -0.2 : 1.2);
     // Keeps it on the Map.
     const margin = label.width / 2 + 4;
     label.setX(Phaser.Math.Clamp(label.x, margin, this.#options.map.width * CELL_SIZE - margin));

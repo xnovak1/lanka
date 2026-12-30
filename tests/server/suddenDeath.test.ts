@@ -204,13 +204,13 @@ test('Sudden Death has the Items of the Match, and a Trap Kill in it gives no po
   run = await TestRun.start({ map: HALL, players: 2, rounds: 5, build: [{ item: 'spikes', x: 8, y: 2 }] });
   for (let round = 1; round <= 5; round++) {
     if (round > 1) await run.next();
-    await run.wait(60 * 60);
+    await run.finish();
   }
   await run.next();
   expect(run.phase).toMatchObject({ suddenDeath: true, items: [{ type: 'spikes', ownerId: run.ids[0] }] });
   await run.play(120, [], ['right']);
   expect(run.outcome(1)).toMatchObject({ type: 'died', trapOwnerIds: [run.ids[0]] });
-  await run.wait(60 * 60);
+  await run.finish();
   expect(await final()).toEqual({
     suddenDeath: true,
     standings: [

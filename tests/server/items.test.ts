@@ -1,28 +1,11 @@
 import { afterEach, expect, test } from 'vitest';
-import type { RoundScore } from '../../src/shared/protocol.ts';
-import { drawnMap } from '../../src/shared/simulation/GameMap.ts';
 import { TestRun } from '../support/TestRun.ts';
+import { HALL } from '../support/maps.ts';
 
-/** Items can be placed from x = 3 to 14. Everyone starts at x = 0.5 or slightly beside it. */
-const HALL = drawnMap([
-  '..................',
-  '..................',
-  '..................',
-  '..................',
-  '..................',
-  'S................F',
-  '##################',
-]);
 const FLOOR = 6;
 
 let run: TestRun;
 afterEach(() => run.server.stop());
-
-async function scores(): Promise<RoundScore[]> {
-  const { phase } = await run.players[0]!.session(({ phase }) => phase.name === 'scores');
-  if (phase.name !== 'scores') throw new Error('Unreachable');
-  return phase.scores.toSorted((a, b) => a.player.id.localeCompare(b.player.id));
-}
 
 test('spikes kill whoever touches them', async () => {
   run = await TestRun.start({ map: HALL, build: [{ item: 'spikes', x: 6, y: 5 }] });
@@ -106,7 +89,7 @@ test('an Item Owner gets 20 points for every Trap Kill, on top of finishing', as
   const right = Array.from({ length: 6 }, () => ['right' as const]);
   await run.play(120, ['right', 'jump'], ...right);
 
-  const [ana, ...others] = await scores();
+  const [ana, ...others] = await run.scores();
   expect(ana).toMatchObject({ kills: 6, gained: 150 + 6 * 20, points: 270, place: 1 });
   for (const other of others) expect(other).toMatchObject({ kills: 0, gained: 0 });
 });
@@ -115,7 +98,7 @@ test('dying to your own Trap gives nobody points', async () => {
   run = await TestRun.start({ map: HALL, players: 2, build: [{ item: 'spikes', x: 6, y: 5 }] });
   await run.play(120, ['right']);
   await run.play(120, [], ['right']);
-  expect((await scores()).map(({ kills, gained }) => [kills, gained])).toEqual([
+  expect((await run.scores()).map(({ kills, gained }) => [kills, gained])).toEqual([
     [1, 20],
     [0, 0],
   ]);

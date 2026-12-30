@@ -1,13 +1,11 @@
 import type { PlayerId } from '../../shared/protocol.ts';
 import { BUTTONS, NOTHING_HELD, type Button, type Buttons } from '../../shared/simulation/buttons.ts';
-import { stepRun, type Runner, type RunState, type World } from '../../shared/simulation/run.ts';
+import { stepRun, type ItemsMoment, type Runner, type RunState, type World } from '../../shared/simulation/run.ts';
 import { STEPS_PER_SECOND } from '../../shared/simulation/tuning.ts';
 import { blendRunners, type Position } from './blendRunners.ts';
 import { SendAhead } from './SendAhead.ts';
 
-/** How far ahead to run until the first answer shows the real delay. */
-const FIRST_LEAD = 6;
-/** Further ahead than this, something went wrong and the prediction starts again. */
+/** Further ahead than this, something went wrong and the prediction starts again. The server refuses inputs too early. */
 const MAX_LEAD = 100;
 /** The most steps one frame may catch up. */
 const MAX_STEPS_PER_FRAME = 30;
@@ -24,7 +22,7 @@ export class PredictedRunner {
   readonly #playerId: PlayerId;
   readonly #world: World;
   readonly #send: (step: number, held: Button[]) => void;
-  readonly #ahead = new SendAhead();
+  readonly #ahead: SendAhead;
   readonly #inputs = new Map<number, Buttons>();
   #previous: RunState | undefined;
   #current: RunState | undefined;
@@ -34,10 +32,16 @@ export class PredictedRunner {
   #held = NOTHING_HELD;
   #correction: Position = { x: 0, y: 0 };
 
-  constructor(playerId: PlayerId, world: World, send: (step: number, held: Button[]) => void) {
+  constructor(
+    playerId: PlayerId,
+    world: World,
+    send: (step: number, held: Button[]) => void,
+    ahead = new SendAhead(),
+  ) {
     this.#playerId = playerId;
     this.#world = world;
     this.#send = send;
+    this.#ahead = ahead;
   }
 
   /** Takes over a state from the server. */
@@ -51,7 +55,7 @@ export class PredictedRunner {
     const lead = this.#current ? this.#current.step - state.step : 0;
     // The server is ahead at the start, and after the page was hidden.
     const mustRestart = lead <= 0 || lead > MAX_LEAD;
-    const target = state.step + (mustRestart ? FIRST_LEAD : lead);
+    const target = state.step + (mustRestart ? Math.min(this.#ahead.firstLead, MAX_LEAD) : lead);
 
     for (const step of this.#inputs.keys()) if (step <= state.step) this.#inputs.delete(step);
     this.#previous = this.#current = { ...state, runners: { [this.#playerId]: runner } };
@@ -96,7 +100,7 @@ export class PredictedRunner {
   }
 
   /** The Items as they should be drawn now, in step with the own Player. */
-  get moment(): Pick<RunState, 'step' | 'items'> | undefined {
+  get moment(): ItemsMoment | undefined {
     if (!this.#current) return undefined;
     const progress = Math.min(1, this.#pending);
     const [from, to] = [this.#previous!.step, this.#current.step];

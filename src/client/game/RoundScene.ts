@@ -3,13 +3,14 @@ import { blastAreas } from '../../shared/items/bombs.ts';
 import type { ItemType } from '../../shared/items/catalogue.ts';
 import type { PlacedItem } from '../../shared/items/Item.ts';
 import type { PlayerId, SessionView } from '../../shared/protocol.ts';
-import type { Buttons } from '../../shared/simulation/buttons.ts';
+import type { Button, Buttons } from '../../shared/simulation/buttons.ts';
 import { FIRST_MAP } from '../../shared/simulation/firstMap.ts';
 import type { Body } from '../../shared/simulation/movement.ts';
 import { createWorld, type Runner, type RunState, type World } from '../../shared/simulation/run.ts';
 import { PredictedRunner } from '../netcode/PredictedRunner.ts';
 import { ReplayedRunners } from '../netcode/ReplayedRunners.ts';
 import { rideAlong } from '../netcode/rideAlong.ts';
+import { SendAhead } from '../netcode/SendAhead.ts';
 import type { SessionContext } from '../screens/Screen.ts';
 import { GameSounds } from '../sound/GameSounds.ts';
 import type { SoundName } from '../sound/sounds.ts';
@@ -31,6 +32,8 @@ import { RunEvents, type RunEvent } from './RunEvents.ts';
 const OTHERS_VOLUME = 0.4;
 
 export interface GameContext extends SessionContext {
+  /** The Map is shown, and takes keys and clicks. */
+  ready(): void;
   /** The Player wants to choose another Item than the one in their hand. */
   putBack(): void;
   /** A picture of an Item is ready. */
@@ -38,7 +41,7 @@ export interface GameContext extends SessionContext {
 }
 
 /** Shows a Round on the Map, and sends what the Player at this screen does. */
-export class RunScene extends Phaser.Scene {
+export class RoundScene extends Phaser.Scene {
   readonly #playerId: PlayerId;
   readonly #context: GameContext;
   #held: ItemType | undefined;
@@ -46,6 +49,8 @@ export class RunScene extends Phaser.Scene {
   #items!: ItemFigures;
   #guides!: Phaser.GameObjects.Container;
   #world!: World;
+  /** Lasts for all Runs, because the delay does. */
+  readonly #ahead: SendAhead;
   #own!: PredictedRunner;
   #others!: ReplayedRunners;
   #events!: RunEvents;
@@ -59,19 +64,19 @@ export class RunScene extends Phaser.Scene {
   #updatedAt = 0;
 
   constructor(context: GameContext) {
-    super('Run');
+    super('Round');
     this.#playerId = context.playerId;
     this.#session = context.session;
     this.#context = context;
+    this.#ahead = new SendAhead(context.roundTrip);
     this.#prepareRun();
   }
 
   /** Every Run starts again at step 0, so nothing may be left of the one before. */
   #prepareRun(): void {
     this.#world = createWorld(FIRST_MAP, this.#placedItems);
-    this.#own = new PredictedRunner(this.#playerId, this.#world, (step, held) =>
-      this.#context.send({ type: 'input', step, held }),
-    );
+    const send = (step: number, held: Button[]) => this.#context.send({ type: 'input', step, held });
+    this.#own = new PredictedRunner(this.#playerId, this.#world, send, this.#ahead);
     this.#others = new ReplayedRunners();
     this.#events = new RunEvents(this.#world);
     this.#latest = undefined;
@@ -101,6 +106,7 @@ export class RunScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.game.events.off(Phaser.Core.Events.HIDDEN, release);
     });
+    this.#context.ready();
   }
 
   show(session: SessionView): void {
@@ -150,16 +156,15 @@ export class RunScene extends Phaser.Scene {
     const { name } = this.#session.phase;
     // The Items stay where they are behind the final standings.
     if (name !== 'final') this.#items.update(this.#placedItems);
-    const past = this.#others.momentAt(now);
-    const shown = isRunning ? (this.#own.moment ?? past) : this.#latest;
+    const others = this.#others.at(now);
+    const shown = isRunning ? (this.#own.moment ?? others?.moment) : this.#latest;
     this.#items.show(shown);
     this.#guides.setVisible(name === 'building');
     this.#placer!.update(this.#placedItems);
 
     // Once the Run is over, there is nothing left to predict.
     const own = isRunning ? this.#own.runner : this.#latest?.runners[this.#playerId];
-    const others = this.#others.at(now);
-    const onItems = past && shown ? rideAlong(others, this.#world, past, shown.step) : others;
+    const onItems = others && shown && rideAlong(others.runners, this.#world, others.moment, shown.step);
     const runners = { ...onItems, ...(own && { [this.#playerId]: own }) };
     this.#draw(runners, ms);
     for (const event of this.#events.notice(runners, shown)) this.#react(event);

@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import type { Box } from '../../shared/simulation/collision.ts';
 import { CELL_SIZE, INK } from './cells.ts';
+import { fade } from './fade.ts';
 
 const DEPTH = 6;
 const DURATION_MS = 800;
@@ -49,13 +50,4 @@ export function drawExplosion(scene: Phaser.Scene, area: Box): void {
       ease: 'Back.easeOut',
     });
   }
-}
-
-/** Animates something once, and then removes it. */
-function fade(
-  scene: Phaser.Scene,
-  target: Phaser.GameObjects.Shape,
-  config: Omit<Phaser.Types.Tweens.TweenBuilderConfig, 'targets' | 'onComplete'>,
-): void {
-  scene.tweens.add({ ...config, targets: target, onComplete: () => target.destroy() });
 }

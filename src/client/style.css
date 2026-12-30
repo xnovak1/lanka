@@ -122,6 +122,12 @@ button:disabled {
   margin-top: 1rem;
 }
 
+/* A long name goes on a second line. */
+.home .return {
+  width: 100%;
+  white-space: normal;
+}
+
 .home .or {
   margin: 1.25rem 0;
   text-align: center;
@@ -292,8 +298,8 @@ button:disabled {
   display: none;
 }
 
-.hud .bar,
-.hud .outcome {
+/* A line of text above the Map. */
+.pill {
   margin: 0;
   padding: 0.3rem 1rem;
   background: var(--paper);
@@ -404,15 +410,6 @@ button:disabled {
 
 .building[hidden] {
   display: none;
-}
-
-.building .instruction {
-  margin: 0;
-  padding: 0.3rem 1rem;
-  background: var(--paper);
-  border: 3px solid var(--ink);
-  border-radius: 1rem;
-  font-weight: bold;
 }
 
 .building .instruction.problem {

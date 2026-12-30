@@ -28,6 +28,7 @@ const parsers: Parsers = {
     Number.isSafeInteger(step) && (step as number) > 0 && isButtons(held)
       ? { type: 'input', step: step as number, held }
       : undefined,
+  ping: () => ({ type: 'ping' }),
 };
 
 function isItemType(value: unknown): value is ItemType {

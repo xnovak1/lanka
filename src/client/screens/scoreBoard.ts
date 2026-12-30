@@ -1,5 +1,6 @@
 import type { PhaseView, PlayerId, RoundScore, Standing } from '../../shared/protocol.ts';
 import { element } from '../element.ts';
+import { playerLabel } from './playerLabel.ts';
 
 type ResultsView = Extract<PhaseView, { name: 'scores' | 'final' }>;
 
@@ -31,19 +32,11 @@ function row(
   playerId: PlayerId,
   details: readonly string[],
 ): HTMLTableRowElement {
-  const swatch = element('span', { className: 'swatch' });
-  swatch.style.background = player.color;
   return element(
     'tr',
     { className: player.id === playerId ? 'own' : '' },
     element('td', {}, String(rank)),
-    element(
-      'td',
-      { className: 'player' },
-      swatch,
-      element('span', { className: 'name' }, player.name),
-      ...(player.away ? [element('span', { className: 'tag' }, 'Away')] : []),
-    ),
+    element('td', { className: 'player' }, ...playerLabel(player, ...(player.away ? ['Away'] : []))),
     ...details.map((text) => element('td', {}, text)),
     element('td', {}, String(points)),
   );

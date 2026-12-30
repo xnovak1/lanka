@@ -1,21 +1,11 @@
 import { afterEach, expect, test } from 'vitest';
 import type { PlacedItem } from '../../src/shared/items/Item.ts';
-import { drawnMap } from '../../src/shared/simulation/GameMap.ts';
 import type { Runner } from '../../src/shared/simulation/run.ts';
 import type { FakePlayer } from '../support/FakePlayer.ts';
 import { TestRun } from '../support/TestRun.ts';
 import { TestServer } from '../support/TestServer.ts';
+import { HALL } from '../support/maps.ts';
 
-/** Items can be placed from x = 3 to 14. */
-const HALL = drawnMap([
-  '..................',
-  '..................',
-  '..................',
-  '..................',
-  '..................',
-  'S................F',
-  '##################',
-]);
 const FLOOR = 6;
 
 let server: TestServer;
@@ -44,11 +34,11 @@ test('a Bomb removes every Item that touches the 3×3 area around it, and disapp
     ],
   });
   expect(run.phase.items).toHaveLength(5);
-  await run.wait(3600);
+  await run.finish();
 
   await run.next([{ item: 'bomb', x: 7, y: 2 }]);
   expect(itemsIn(run)).toEqual(['block 9,2', 'plank 8,4']);
-  await run.wait(3600);
+  await run.finish();
 
   // They don't come back.
   await run.next();
@@ -104,13 +94,13 @@ test('two Bombs with overlapping areas both explode, even if one is in the area 
       { item: 'block', x: 10, y: 2 },
     ],
   });
-  await run.wait(3600);
+  await run.finish();
   await run.next([
     { item: 'bomb', x: 6, y: 1 },
     { item: 'bomb', x: 8, y: 2 },
   ]);
   expect(itemsIn(run)).toEqual(['block 10,2']);
-  await run.wait(3600);
+  await run.finish();
 
   await run.next([
     { item: 'block', x: 6, y: 2 },
@@ -172,14 +162,7 @@ test('a Player who finishes and then leaves has still finished', async () => {
 
 /** Players in a Match that has just started, on `server`. */
 async function startMatch(count: number): Promise<FakePlayer[]> {
-  const host = await server.connect();
-  const { session } = await host.create('Player 1');
-  const players = [host];
-  for (let number = 2; number <= count; number++) {
-    const player = await server.connect();
-    await player.join(session.code, `Player ${number}`);
-    players.push(player);
-  }
-  host.send({ type: 'start' });
+  const { players } = await server.gather(count);
+  players[0]!.send({ type: 'start' });
   return players;
 }
