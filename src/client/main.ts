@@ -84,7 +84,8 @@ function showSession(session: SessionView): void {
   home = undefined;
   // The screen may outlive the connection. What the Player does meanwhile is lost.
   const send = (message: ClientMessage) => connection?.send(message);
-  const screen = factory({ playerId, session, send });
+  const roundTrip = () => connection?.roundTrip;
+  const screen = factory({ playerId, session, send, roundTrip });
   current = { factory, screen };
   app.replaceChildren(screen.root);
 }

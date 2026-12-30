@@ -5,6 +5,8 @@ export interface SessionContext {
   playerId: PlayerId;
   session: SessionView;
   send(message: ClientMessage): void;
+  /** How many milliseconds a message takes to the server and back, once that is known. */
+  roundTrip(): number | undefined;
 }
 
 /** Fills the page while a Session is in the phases it handles. See `screenFor` in `main.ts`. */

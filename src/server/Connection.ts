@@ -49,7 +49,9 @@ export class Connection implements PlayerLink {
   }
 
   #handle(message: ClientMessage): void {
-    if (message.type === 'create' || message.type === 'join' || message.type === 'rejoin') {
+    if (message.type === 'ping') {
+      this.send({ type: 'pong' });
+    } else if (message.type === 'create' || message.type === 'join' || message.type === 'rejoin') {
       if (this.#seat) this.#fail('invalid-message');
       else this.#enterSession(message);
     } else if (this.#seat) {

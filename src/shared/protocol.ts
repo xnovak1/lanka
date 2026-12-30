@@ -38,7 +38,9 @@ export type ClientMessage =
    * From this step of the Run on, the Player holds exactly these buttons, until a later input says
    * otherwise. Browsers send one per step, slightly before the server gets there.
    */
-  | { type: 'input'; step: number; held: Button[] };
+  | { type: 'input'; step: number; held: Button[] }
+  /** Asks for a `pong`, to measure how long messages take. Allowed at any time. */
+  | { type: 'ping' };
 
 /** Sent by the server. */
 export type ServerMessage =
@@ -62,6 +64,8 @@ export type ServerMessage =
   | { type: 'replaced' }
   /** Sent every few seconds, so that a browser can tell a quiet connection from a broken one. */
   | { type: 'alive' }
+  /** Answers a `ping` at once. */
+  | { type: 'pong' }
   /** The server is about to stop, which ends every Session. */
   | { type: 'closing' };
 

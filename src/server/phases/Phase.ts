@@ -1,8 +1,8 @@
 import type { ClientMessage, PhaseView } from '../../shared/protocol.ts';
 import type { Player } from '../Player.ts';
 
-/** Messages that are about the current phase rather than about entering a Session. */
-export type PhaseMessage = Exclude<ClientMessage, { type: 'create' | 'join' | 'rejoin' }>;
+/** Messages that are about the current phase rather than about the connection or entering a Session. */
+export type PhaseMessage = Exclude<ClientMessage, { type: 'create' | 'join' | 'rejoin' | 'ping' }>;
 
 /**
  * One state of a Session. Each phase lives in its own file, holds its own state and timers,

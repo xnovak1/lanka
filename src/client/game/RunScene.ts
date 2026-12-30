@@ -3,13 +3,14 @@ import { blastAreas } from '../../shared/items/bombs.ts';
 import type { ItemType } from '../../shared/items/catalogue.ts';
 import type { PlacedItem } from '../../shared/items/Item.ts';
 import type { PlayerId, SessionView } from '../../shared/protocol.ts';
-import type { Buttons } from '../../shared/simulation/buttons.ts';
+import type { Button, Buttons } from '../../shared/simulation/buttons.ts';
 import { FIRST_MAP } from '../../shared/simulation/firstMap.ts';
 import type { Body } from '../../shared/simulation/movement.ts';
 import { createWorld, type Runner, type RunState, type World } from '../../shared/simulation/run.ts';
 import { PredictedRunner } from '../netcode/PredictedRunner.ts';
 import { ReplayedRunners } from '../netcode/ReplayedRunners.ts';
 import { rideAlong } from '../netcode/rideAlong.ts';
+import { SendAhead } from '../netcode/SendAhead.ts';
 import type { SessionContext } from '../screens/Screen.ts';
 import { GameSounds } from '../sound/GameSounds.ts';
 import type { SoundName } from '../sound/sounds.ts';
@@ -46,6 +47,8 @@ export class RunScene extends Phaser.Scene {
   #items!: ItemFigures;
   #guides!: Phaser.GameObjects.Container;
   #world!: World;
+  /** Lasts for all Runs, because the delay does. */
+  readonly #ahead: SendAhead;
   #own!: PredictedRunner;
   #others!: ReplayedRunners;
   #events!: RunEvents;
@@ -63,15 +66,15 @@ export class RunScene extends Phaser.Scene {
     this.#playerId = context.playerId;
     this.#session = context.session;
     this.#context = context;
+    this.#ahead = new SendAhead(context.roundTrip);
     this.#prepareRun();
   }
 
   /** Every Run starts again at step 0, so nothing may be left of the one before. */
   #prepareRun(): void {
     this.#world = createWorld(FIRST_MAP, this.#placedItems);
-    this.#own = new PredictedRunner(this.#playerId, this.#world, (step, held) =>
-      this.#context.send({ type: 'input', step, held }),
-    );
+    const send = (step: number, held: Button[]) => this.#context.send({ type: 'input', step, held });
+    this.#own = new PredictedRunner(this.#playerId, this.#world, send, this.#ahead);
     this.#others = new ReplayedRunners();
     this.#events = new RunEvents(this.#world);
     this.#latest = undefined;

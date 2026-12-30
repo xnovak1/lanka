@@ -46,7 +46,8 @@ src/
     ├── main.ts             # picks the screen for the current phase, and reconnects
     ├── savedPlace.ts       # remembers the secret token that leads back to a Session
     ├── screens/            # HTML screens, and the one that holds the game
-    ├── netcode/            # predicts the own Player, and replays the others smoothly
+    ├── netcode/            # predicts the own Player, as far ahead as the measured delay asks for,
+    │                       # and replays the others smoothly
     ├── sound/              # every sound, made in code, and the mute button's memory
     └── game/               # Phaser scenes and drawing, with one file per Item in items/
 tests/
