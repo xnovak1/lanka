@@ -144,3 +144,36 @@ test('two Players meet in a Session and play a Round of a Match', async ({ serve
     await expect(page.getByRole('alert')).toContainText('The server is restarting');
   }
 });
+
+test('R and Esc work as soon as an Item can be picked, on a slow connection too', async ({ openPage }) => {
+  const page = await openPage();
+  let load = () => {};
+  const loaded = new Promise<void>((resolve) => (load = resolve));
+  await page.route(/createGame.*\.js/, async (route) => {
+    await loaded;
+    await route.continue();
+  });
+  const placed: unknown[] = [];
+  page.on('websocket', (socket) =>
+    socket.on('framesent', ({ payload }) => {
+      const message = JSON.parse(String(payload)) as { type: string };
+      if (message.type === 'place') placed.push(message);
+    }),
+  );
+  await page.getByLabel('Your name').fill('Ana');
+  await page.getByRole('button', { name: 'Create a Session' }).click();
+  await page.getByRole('button', { name: 'Start the Match' }).click();
+
+  const card = page.locator('.offer button').first();
+  await expect(card).toBeVisible();
+  await expect(card).toBeDisabled();
+  await expect(page.locator('.instruction')).toContainText('Loading');
+  load();
+  // Without waiting for anything else.
+  await card.click();
+  await page.keyboard.press('Escape');
+  await card.click();
+  await page.keyboard.press('r');
+  await clickCell(page, 20, 4);
+  await expect.poll(() => placed).toEqual([expect.objectContaining({ item: 'plank', rotation: 1 })]);
+});

@@ -34,6 +34,7 @@ export const gameScreen: ScreenFactory = (context) => {
     game = createGame(canvas, {
       ...context,
       session,
+      ready: building.ready,
       putBack: building.putBack,
       addPicture: building.addPicture,
     });

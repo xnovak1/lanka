@@ -32,6 +32,8 @@ import { RunEvents, type RunEvent } from './RunEvents.ts';
 const OTHERS_VOLUME = 0.4;
 
 export interface GameContext extends SessionContext {
+  /** The Map is shown, and takes keys and clicks. */
+  ready(): void;
   /** The Player wants to choose another Item than the one in their hand. */
   putBack(): void;
   /** A picture of an Item is ready. */
@@ -104,6 +106,7 @@ export class RunScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.game.events.off(Phaser.Core.Events.HIDDEN, release);
     });
+    this.#context.ready();
   }
 
   show(session: SessionView): void {

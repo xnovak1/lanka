@@ -7,6 +7,8 @@ export interface OfferPanel {
   update(session: SessionView): void;
   /** Takes what the Player can choose from. */
   offer(items: readonly ItemType[]): void;
+  /** The Map can take an Item now. Until then nothing can be chosen, because no key would turn it. */
+  ready(): void;
   /** Lets the Player choose again. */
   putBack(): void;
   /** The Item didn't go where the Player wanted. */
@@ -28,18 +30,24 @@ export function createOfferPanel(playerId: PlayerId, hold: (type: ItemType | und
   let offer: readonly ItemType[] = [];
   let held: ItemType | undefined;
   let problem = '';
+  let isReady = false;
 
   const show = () => {
     root.hidden = phase?.name !== 'building';
     if (phase?.name !== 'building') return;
     const hasPlaced = phase.placed.includes(playerId);
-    status.textContent = problem || instruction(hasPlaced, offer, held);
+    status.textContent = problem || instruction(hasPlaced, offer, held, isReady);
     status.classList.toggle('problem', problem !== '');
     // Others placing their Items shouldn't rebuild the card that this Player is about to click.
     const choices = held || hasPlaced ? [] : offer;
     if (cards.dataset.shown === choices.join()) return;
     cards.dataset.shown = choices.join();
     cards.replaceChildren(...choices.map((type) => card(type, pictures.get(type), choose)));
+    enableCards();
+  };
+
+  const enableCards = () => {
+    for (const button of cards.querySelectorAll('button')) button.disabled = !isReady;
   };
 
   const choose = (type: ItemType | undefined) => {
@@ -63,6 +71,11 @@ export function createOfferPanel(playerId: PlayerId, hold: (type: ItemType | und
       problem = '';
       show();
     },
+    ready() {
+      isReady = true;
+      enableCards();
+      show();
+    },
     putBack: () => choose(undefined),
     refused(message) {
       problem = message;
@@ -75,9 +88,15 @@ export function createOfferPanel(playerId: PlayerId, hold: (type: ItemType | und
   };
 }
 
-function instruction(hasPlaced: boolean, offer: readonly ItemType[], held: ItemType | undefined): string {
+function instruction(
+  hasPlaced: boolean,
+  offer: readonly ItemType[],
+  held: ItemType | undefined,
+  isReady: boolean,
+): string {
   if (hasPlaced) return 'Placed! Waiting for the others.';
   if (offer.length === 0) return 'The others are building.';
+  if (!isReady) return 'Loading the Map…';
   if (!held) return 'Choose an Item to place on the Map.';
   const { name, rotations } = definitionOf({ type: held });
   const turning = rotations > 1 ? ' R or right-click rotates it.' : '';
