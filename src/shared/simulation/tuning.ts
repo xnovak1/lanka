@@ -65,7 +65,7 @@ export const FINAL_SECONDS = 10;
 export const FINISH_POINTS = 100;
 /** For the first, second and third to finish a Run. */
 export const PLACE_BONUSES: readonly number[] = [50, 30, 15];
-/** For the Item Owner, for each Trap Kill. */
+/** For each Trap Kill. Shared equally by the Item Owners of a Combo. */
 export const TRAP_KILL_POINTS = 20;
 
 /** How long a saw takes to the other end of its track and back. */

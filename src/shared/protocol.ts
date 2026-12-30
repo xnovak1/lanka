@@ -130,7 +130,7 @@ export interface Standing {
 /** A Standing after a Round, with what that Round added to it. */
 export interface RoundScore extends Standing {
   gained: number;
-  /** How many other Players died to this Player's Traps. */
+  /** How many other Players died to this Player's Traps, or to Combos that this Player owns a part of. */
   kills: number;
   /** Counts from 1. Missing if the Player didn't finish the Run. */
   place?: number;

@@ -17,7 +17,7 @@ Set `PORT` to use another port. To play with yourself, open the Session's link i
 
 ```sh
 npm run typecheck
-npm test                # fake Players against a real server, over WebSocket
+npm test                # fake Players against a real server, and the browser's prediction
 npm run test:browser    # builds the client, then plays in two real pages
 ```
 
