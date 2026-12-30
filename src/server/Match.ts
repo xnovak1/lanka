@@ -1,6 +1,6 @@
 import { explodeBombs } from '../shared/items/bombs.ts';
 import type { PlacedItem } from '../shared/items/Item.ts';
-import type { PhaseView, PlayerId, RoundCount, RoundView, Standing } from '../shared/protocol.ts';
+import { SCENERIES, type PhaseView, type PlayerId, type RoundCount, type RoundView, type Scenery, type Standing } from '../shared/protocol.ts';
 import type { RunState } from '../shared/simulation/run.ts';
 import { FINAL_SECONDS, SCORES_SECONDS } from '../shared/simulation/tuning.ts';
 import { BuildingPhase } from './phases/BuildingPhase.ts';
@@ -15,6 +15,7 @@ import { firstOf, isSuddenDeathOver, rankWinnersFirst, suddenDeathWinners } from
 export class Match {
   readonly #session: Session;
   readonly #rounds: RoundCount;
+  readonly #scenery: Scenery;
   readonly #points = new Map<PlayerId, number>();
   /** Stay on the Map from Round to Round. */
   #items: readonly PlacedItem[] = [];
@@ -27,6 +28,7 @@ export class Match {
   constructor(session: Session, rounds: RoundCount) {
     this.#session = session;
     this.#rounds = rounds;
+    this.#scenery = SCENERIES[Math.floor(session.options.random() * SCENERIES.length)]!;
   }
 
   startRound(): void {
@@ -63,7 +65,6 @@ export class Match {
       isOver: isSuddenDeathOver,
       ended: (state) =>
         this.#showFinal({
-          name: 'final',
           standings: rankWinnersFirst(this.#standings(), suddenDeathWinners(state)),
           suddenDeath: true,
         }),
@@ -104,10 +105,11 @@ export class Match {
     const standings = this.#standings();
     const first = firstOf(standings, (id) => this.#points.has(id));
     if (first.length > 1) this.#startSuddenDeath(first);
-    else this.#showFinal({ name: 'final', standings: rankWinnersFirst(standings, first) });
+    else this.#showFinal({ standings: rankWinnersFirst(standings, first) });
   }
 
-  #showFinal(view: Extract<PhaseView, { name: 'final' }>): void {
+  #showFinal(results: Omit<Extract<PhaseView, { name: 'final' }>, 'name' | 'scenery'>): void {
+    const view = { name: 'final' as const, scenery: this.#scenery, ...results };
     this.#session.enter(
       new ResultsPhase(this.#session, view, FINAL_SECONDS, () =>
         this.#session.moveOn(() => {
@@ -119,7 +121,7 @@ export class Match {
   }
 
   #view(): RoundView {
-    return { round: this.#round, rounds: this.#rounds, items: this.#items };
+    return { round: this.#round, rounds: this.#rounds, items: this.#items, scenery: this.#scenery };
   }
 
   #standings(): Standing[] {

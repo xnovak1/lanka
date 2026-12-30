@@ -1,16 +1,37 @@
-import { CELL_SIZE, INK } from '../cells.ts';
+import { CELL } from '../cells.ts';
+import { chance, dither, picture, texture } from '../pixels/Art.ts';
+import { P } from '../pixels/palette.ts';
 import type { Drawing } from './Drawing.ts';
 
-const WIDTH = 3 * CELL_SIZE;
+const WIDTH = 3 * CELL;
+/** A star that twinkles. */
+const GLINT = ['..W..', '..W..', 'WWWWW', '..W..', '..W..'];
 
-/** A shining slab with a wet top. */
+/** A clear slab with a polished top and light running through it. */
 export const drawIce: Drawing = (scene, figure) => {
-  const g = scene.add.graphics();
-  g.fillStyle(INK).fillRoundedRect(0, 0, WIDTH, CELL_SIZE, 5);
-  g.fillStyle(0x8fdcff).fillRoundedRect(3, 3, WIDTH - 6, CELL_SIZE - 6, 3);
-  g.fillStyle(0xf2fcff).fillRoundedRect(3, 3, WIDTH - 6, 7, 3);
-  g.lineStyle(4, 0xd8f5ff);
-  for (const x of [18, 28, 66]) g.lineBetween(x, 25, x + 9, 14);
-  g.lineStyle(2, 0x58b4e6).lineBetween(48, 14, 55, 20).lineBetween(55, 20, 51, 27);
-  figure.add(g);
+  const key = texture(scene, 'ice', WIDTH, CELL, (art) => {
+    for (let y = 1; y < CELL - 1; y++) {
+      for (let x = 1; x < WIDTH - 1; x++) {
+        const slant = (x + y) % 26;
+        const color =
+          y === 1
+            ? P.white
+            : y <= 3 + (chance(x >> 1, 2) < 0.4 ? 1 : 0)
+              ? P.ice3
+              : slant < 5 || (slant > 7 && slant < 10)
+                ? P.ice3
+                : dither(x, y, (y - 4) / 12) ? P.ice1 : P.ice2;
+        art.dot(x, y, y === CELL - 2 || x === WIDTH - 2 ? P.ice0 : color);
+      }
+    }
+    // Cracks deep inside.
+    for (const [x, y] of [[13, 7], [14, 8], [14, 9], [15, 10], [16, 10], [35, 6], [34, 7], [34, 8], [33, 9], [35, 9], [36, 10]] as const) {
+      art.dot(x, y, P.ice0);
+      art.dot(x + 1, y, P.white);
+    }
+    art.rows(GLINT, { W: P.white }, 4, 5);
+    art.rows(GLINT, { W: P.white }, 40, 8);
+    art.outline(0x1d3f7c);
+  });
+  figure.add(picture(scene, key));
 };

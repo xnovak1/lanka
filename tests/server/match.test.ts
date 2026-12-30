@@ -101,9 +101,10 @@ test('points are shown for 5 seconds, then everyone runs again from the start', 
   ana!.send({ type: 'create', name: 'Again' });
   await ana!.next('error');
   run.server.clock.advance(100);
-  expect(await phase(ana!, 'building')).toMatchObject({ round: 2, rounds: 20 });
+  const { scenery } = run.phase;
+  expect(await phase(ana!, 'building')).toMatchObject({ round: 2, rounds: 20, scenery });
   run.server.clock.advance(20_000);
-  expect(await phase(ana!, 'run')).toEqual({ name: 'run', round: 2, rounds: 20, items: [] });
+  expect(await phase(ana!, 'run')).toEqual({ name: 'run', round: 2, rounds: 20, items: [], scenery });
   run.server.clock.advance(34);
   expect((await ana!.next('run')).state).toEqual(start);
 });
@@ -125,6 +126,7 @@ test('nothing but time moves the scores on', async () => {
 test('a whole Match leads to final standings, then back to the same Lobby to play again', async () => {
   run = await TestRun.start({ map: FINISH_OR_PIT, players: 3, rounds: 5 });
   const [ana] = run.players;
+  const { scenery } = run.phase;
   // The first Player wins twice and the third three times. The second always dies.
   for (let round = 1; round <= 5; round++) {
     const early = round <= 2 ? 0 : 2;
@@ -132,14 +134,15 @@ test('a whole Match leads to final standings, then back to the same Lobby to pla
     await run.play(40, ...moves.map((held) => [...held]));
     await run.play(200, ['right'], ['left'], ['right']);
     const { scores, items: _, ...rest } = await phase(ana!, 'scores');
-    expect(rest).toEqual({ name: 'scores', round, rounds: 5 });
+    expect(rest).toEqual({ name: 'scores', round, rounds: 5, scenery });
     const first = scores.find(({ place }) => place === 1);
     expect(first).toMatchObject({ player: { id: run.ids[early] }, gained: 150 });
     if (round < 5) await run.next();
   }
 
   run.server.clock.advance(5000);
-  const { standings } = await phase(ana!, 'final');
+  const { standings, ...final } = await phase(ana!, 'final');
+  expect(final).toEqual({ name: 'final', scenery });
   expect(standings.map(({ player, points, rank }) => [player.name, points, rank])).toEqual([
     ['Player 3', 3 * 150 + 2 * 130, 1],
     ['Player 1', 2 * 150 + 3 * 130, 2],

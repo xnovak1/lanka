@@ -1,26 +1,23 @@
-import { CELL_SIZE, DANGER, INK } from '../cells.ts';
+import { CELL } from '../cells.ts';
+import { picture, texture } from '../pixels/Art.ts';
+import { P } from '../pixels/palette.ts';
 import type { Drawing } from './Drawing.ts';
 
-const POINTS = 3;
-const BASE = 7;
-/** How much of the width of a point is left where its red tip begins, on each side of the middle. */
-const TIP = 0.34;
+const SPIKE = ['..R..', '..R..', '.rR..', '.rRR.', '.rRR.', '.42R.', '.432.', '.432.', '44321', '44321', '44321'];
 
-/** Steel points with red tips, on a red base. */
+/** Three steel points with bloody tips, on a base with warning stripes. */
 export const drawSpikes: Drawing = (scene, figure) => {
-  const g = scene.add.graphics({ lineJoin: 'round' });
-  const width = (CELL_SIZE - 2) / POINTS;
-  const bottom = CELL_SIZE - BASE + 1;
-  const tipBottom = 4 + 2 * TIP * (bottom - 4);
-  for (let i = 0; i < POINTS; i++) {
-    const left = 1 + i * width;
-    const middle = left + width / 2;
-    g.fillStyle(0xf4f7ff).fillTriangle(left, bottom, middle, 4, left + width, bottom);
-    // The upper part of the same triangle.
-    g.fillStyle(DANGER).fillTriangle(middle - width * TIP, tipBottom, middle, 4, middle + width * TIP, tipBottom);
-    g.lineStyle(2.5, INK).strokeTriangle(left, bottom, middle, 4, left + width, bottom);
-  }
-  g.fillStyle(INK).fillRoundedRect(0, CELL_SIZE - BASE - 1, CELL_SIZE, BASE + 1, 3);
-  g.fillStyle(DANGER).fillRect(3, CELL_SIZE - BASE + 1, CELL_SIZE - 6, BASE - 4);
-  figure.add(g);
+  const key = texture(scene, 'spikes', CELL, CELL, (art) => {
+    for (const x of [0, 5, 10]) {
+      art.rows(SPIKE, { R: P.danger, r: P.dangerLight, 4: P.stone4, 3: P.stone3, 2: P.stone2, 1: P.stone1 }, x + (x === 10 ? 1 : 0), x === 5 ? 1 : 2);
+    }
+    art.outline(P.ink);
+    for (let x = 0; x < CELL; x++) {
+      for (let y = 12; y < CELL; y++) {
+        const isEdge = y === 12 || y === CELL - 1 || x === 0 || x === CELL - 1;
+        art.dot(x, y, isEdge ? P.ink : (x + y) % 6 < 3 ? P.danger : y === 13 ? P.stone4 : P.stone3);
+      }
+    }
+  });
+  figure.add(picture(scene, key));
 };

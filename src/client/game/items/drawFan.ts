@@ -1,57 +1,68 @@
 import { STREAM } from '../../../shared/items/definitions/fan.ts';
 import { FAN_SPEED, STEPS_PER_SECOND } from '../../../shared/simulation/tuning.ts';
-import { CELL_SIZE, INK } from '../cells.ts';
+import { CELL, CELL_SIZE } from '../cells.ts';
+import { dither, frames, picture, snap, texture } from '../pixels/Art.ts';
+import { P } from '../pixels/palette.ts';
 import type { Drawing } from './Drawing.ts';
 
-const MIDDLE = CELL_SIZE / 2;
 const REACH = STREAM.height * CELL_SIZE;
 const BLADES = 3;
-const TURNS_PER_STEP = 1.5 / STEPS_PER_SECOND;
-/** Pixels a streak of wind travels per step, as fast as the wind carries Players. */
+const FRAMES = 6;
+const FRAMES_PER_STEP = ((1.5 / STEPS_PER_SECOND) * BLADES * FRAMES);
+/** Map pixels a streak of wind travels per step, as fast as the wind carries Players. */
 const STREAK_SPEED = (FAN_SPEED * CELL_SIZE) / STEPS_PER_SECOND;
 /** Where streaks are across the stream, and how far along it at the start, from 0 to 1. */
 const STREAKS = [
-  [0.2, 0],
-  [0.5, 0.17],
-  [0.8, 0.34],
-  [0.3, 0.5],
-  [0.65, 0.67],
-  [0.15, 0.84],
+  [2, 0],
+  [7, 0.17],
+  [12, 0.34],
+  [4, 0.5],
+  [10, 0.67],
+  [1, 0.84],
 ] as const;
 
-/** A propeller in a frame, with a stream of air as far as it blows. */
+/** A propeller in a copper case, with a stream of air as far as it blows. */
 export const drawFan: Drawing = (scene, figure, background) => {
-  const stream = scene.add.graphics();
-  const air = [
-    { color: 0xffffff, alpha: 0.5 },
-    { color: 0xffffff, alpha: 0.12 },
-  ];
-  stream.fillLinearGradient(0, 0, 0, -REACH, air).fillRect(0, -REACH, CELL_SIZE, REACH);
-  const streaks = STREAKS.map(([x]) =>
-    scene.add.rectangle(x * CELL_SIZE, 0, 4, 20, 0xffffff).setRounded(2).setStrokeStyle(1.5, 0x4a86b8),
-  );
+  const height = REACH / 2;
+  const stream = texture(scene, 'stream', CELL, height, (art) => {
+    art.fill((x, y) => (dither(x, y, 0.12 + (y / height) * 0.5) ? P.teal3 : undefined), 0.4);
+  });
+  const gust = texture(scene, 'gust', 5, 13, (art) => {
+    art.rows(['.WW', 'W..', 'W..', 'W..', 'W..', 'W..', 'W..', 'W..', '...', 'W..'], { W: P.white }, 1, 1);
+    // Otherwise it would be lost in a bright sky.
+    art.outline(P.teal1);
+  });
+  const streaks = STREAKS.map(([x]) => picture(scene, gust, x - 1));
 
-  const frame = scene.add.graphics();
-  frame.fillStyle(INK).fillRoundedRect(0, 0, CELL_SIZE, CELL_SIZE, 6);
-  frame.fillStyle(0x2fb5a8).fillRoundedRect(3, 3, CELL_SIZE - 6, CELL_SIZE - 6, 4);
-  frame.fillStyle(0xd9fff6).fillCircle(MIDDLE, MIDDLE, 11);
-  // Bars where the air comes out.
-  frame.fillStyle(0xffffff).fillRect(7, 1, 4, 4).fillRect(14, 1, 4, 4).fillRect(21, 1, 4, 4);
-
-  const propeller = scene.add.graphics({ x: MIDDLE, y: MIDDLE });
-  for (let blade = 0; blade < BLADES; blade++) {
-    const angle = (blade / BLADES) * 2 * Math.PI;
-    propeller.fillStyle(INK).slice(0, 0, 10, angle, angle + 1.1).fillPath();
-  }
-  propeller.fillStyle(0xffffff).fillCircle(0, 0, 3);
-  background.add([stream, ...streaks]);
-  figure.add([frame, propeller]);
+  const bodies = frames(scene, 'fan', FRAMES, CELL, CELL, (art, frame) => {
+    const last = CELL - 1;
+    art.fill((x, y) => {
+      const edge = Math.min(x, last - x, y, last - y);
+      if ((x === 0 || x === last) && (y === 0 || y === last)) return undefined;
+      if (edge === 0) return P.ink;
+      const [dx, dy] = [x - 7.5, y - 8];
+      const distance = Math.hypot(dx, dy);
+      if (distance < 1.6) return P.gold;
+      if (distance < 5.4) {
+        const turn = (((Math.atan2(dy, dx) / (2 * Math.PI)) * BLADES - frame / FRAMES + BLADES) % 1) + distance * 0.03;
+        return turn < 0.52 ? (turn < 0.34 ? P.white : P.stone3) : P.teal0;
+      }
+      if (distance < 6.4) return P.ink;
+      return edge === 1 ? (x + y < last ? P.teal3 : P.teal1) : P.teal2;
+    });
+    // Slits where the air comes out, and screws.
+    for (const x of [3, 6, 9, 12]) art.rect(x - 1, 0, 2, 2, P.white);
+    for (const [x, y] of [[2, 13], [13, 13]] as const) art.dot(x, y, P.teal0);
+  });
+  const body = picture(scene, bodies[0]!);
+  background.add([picture(scene, stream, 0, -height), ...streaks]);
+  figure.add(body);
 
   return ({ step }) => {
-    propeller.setRotation(step * TURNS_PER_STEP * 2 * Math.PI);
+    body.setTexture(bodies[Math.floor(step * FRAMES_PER_STEP) % FRAMES]!);
     streaks.forEach((streak, index) => {
       const progress = (STREAKS[index]![1] + (step * STREAK_SPEED) / REACH) % 1;
-      streak.setY(-12 - progress * (REACH - 24)).setAlpha(Math.min(1, progress * 6, (1 - progress) * 4));
+      streak.setY(snap(-26 - progress * (REACH - 26))).setAlpha(progress > 0.8 ? 0.4 : 0.85);
     });
   };
 };

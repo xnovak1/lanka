@@ -1,9 +1,15 @@
 import { element } from '../element.ts';
 import { onMuteChange, toggleMute } from '../sound/mutePreference.ts';
 
-const SPEAKER = '<path d="M3 9v6h4l5 4V5L7 9z" fill="currentColor" stroke-linejoin="round"/>';
-const WAVES = '<path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11" fill="none"/>';
-const CROSS = '<path d="m16 9.5 5 5m0-5-5 5" fill="none"/>';
+const SPEAKER = ['....K.....', '...KK.....', 'KKKKK.....', 'KKKKK.....', 'KKKKK.....', 'KKKKK.....', '...KK.....', '....K.....'];
+const WAVES = ['.......K..', '........K.', '......K..K', '.......K.K', '.......K.K', '......K..K', '........K.', '.......K..'];
+const CROSS = ['..........', '..........', '......K..K', '.......KK.', '.......KK.', '......K..K', '..........', '..........'];
+
+function pixels(rows: readonly string[]): string {
+  return rows
+    .flatMap((row, y) => [...row].flatMap((letter, x) => (letter === 'K' ? [`M${x} ${y}h1v1h-1z`] : [])))
+    .join('');
+}
 
 /** Turns all sounds off and on. It is on every screen. */
 export function muteButton(): HTMLButtonElement {
@@ -16,7 +22,7 @@ export function muteButton(): HTMLButtonElement {
   onMuteChange((isMuted) => {
     button.ariaPressed = String(isMuted);
     button.title = isMuted ? 'Turn the sound on' : 'Turn the sound off';
-    button.innerHTML = `<svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">${SPEAKER}${isMuted ? CROSS : WAVES}</svg>`;
+    button.innerHTML = `<svg viewBox="0 0 10 8" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true"><path d="${pixels(SPEAKER)}${pixels(isMuted ? CROSS : WAVES)}"/></svg>`;
   });
   return button;
 }

@@ -5,14 +5,16 @@ import type { PlacedItem, Rotation } from '../../shared/items/Item.ts';
 import { canPlace, footprint, onMap, type Placement } from '../../shared/items/placing.ts';
 import type { Box } from '../../shared/simulation/collision.ts';
 import type { GameMap } from '../../shared/simulation/GameMap.ts';
-import { CELL_SIZE } from './cells.ts';
-import { mapLabel } from './mapLabel.ts';
+import { CELL_SIZE, INK, PIXEL } from './cells.ts';
 import { ComboFigure } from './items/ComboFigure.ts';
 import { ItemFigure } from './items/ItemFigure.ts';
+import { snap, texture } from './pixels/Art.ts';
+import { P } from './pixels/palette.ts';
+import { textPicture } from './pixels/text.ts';
 
-const ALLOWED = 0x1f9d4c;
-const NOT_ALLOWED = 0xd0202f;
-const COMBO = 0xf77f00;
+const ALLOWED: number = P.mint;
+const NOT_ALLOWED: number = P.danger;
+const COMBO: number = P.ember3;
 /** Above everything else on the Map. */
 const DEPTH = 10;
 
@@ -120,28 +122,31 @@ export class ItemPlacer {
     for (const part of combo.parts) if (part !== placement) outline(g, footprint(part), COMBO, 0.25, 4);
     const { x, y, width, height } = footprint(placement);
     const isAtTop = y < 2;
-    const [middle, edge] = [(x + width / 2) * CELL_SIZE, (isAtTop ? y + height : y) * CELL_SIZE];
-    const label = mapLabel(this.#scene, middle, edge, `${COMBOS[combo.type].name}!`, {
-      color: '#c43e00',
-      size: 22,
-      edge: 6,
-    }).setOrigin(0.5, isAtTop ? -0.2 : 1.2);
+    const label = this.#scene.add
+      .image((x + width / 2) * CELL_SIZE, (isAtTop ? y + height : y) * CELL_SIZE, textPicture(this.#scene, `${COMBOS[combo.type].name}!`, P.gold, 'large', P.ember0))
+      .setScale(PIXEL)
+      .setOrigin(0.5, isAtTop ? 0 : 1);
     // Keeps it on the Map.
-    const margin = label.width / 2 + 4;
-    label.setX(Phaser.Math.Clamp(label.x, margin, this.#options.map.width * CELL_SIZE - margin));
+    const margin = label.displayWidth / 2 + 4;
+    label.setX(snap(Phaser.Math.Clamp(label.x, margin, this.#options.map.width * CELL_SIZE - margin)));
     return [new ComboFigure(this.#scene, combo, this.#options.map).container, g, label];
   }
 
   /** So that nobody has to tell red from green. */
-  #cross({ x, y, width, height }: Box): Phaser.GameObjects.Graphics {
-    const g = this.#scene.add.graphics({ x: (x + width / 2) * CELL_SIZE, y: (y + height / 2) * CELL_SIZE });
-    for (const [thickness, color] of [
-      [9, 0xffffff],
-      [5, NOT_ALLOWED],
-    ] as const) {
-      g.lineStyle(thickness, color).lineBetween(-9, -9, 9, 9).lineBetween(9, -9, -9, 9);
-    }
-    return g;
+  #cross({ x, y, width, height }: Box): Phaser.GameObjects.Image {
+    const key = texture(this.#scene, 'cross', 15, 15, (art) => {
+      for (let i = 1; i < 12; i++) {
+        art.rect(i + 1, i + 1, 2, 2, P.dangerLight);
+        art.rect(13 - i, i + 1, 2, 2, P.dangerLight);
+      }
+      art.erase(0, 0);
+      art.outline(P.white, true);
+      art.outline(INK);
+    });
+    return this.#scene.add
+      .image(snap((x + width / 2) * CELL_SIZE) - 14, snap((y + height / 2) * CELL_SIZE) - 14, key)
+      .setOrigin(0)
+      .setScale(PIXEL);
   }
 }
 
@@ -150,9 +155,18 @@ function combosWith(placement: Placement, items: readonly PlacedItem[]): Combo[]
   return findCombos<Placement>([...items, placement]).filter(({ parts }) => parts.includes(placement));
 }
 
+/** Corner brackets and a dashed edge, with a tint inside. */
 function outline(g: Phaser.GameObjects.Graphics, box: Box, color: number, alpha: number, thickness: number): void {
   const [x, y] = [box.x * CELL_SIZE, box.y * CELL_SIZE];
   const [width, height] = [box.width * CELL_SIZE, box.height * CELL_SIZE];
   g.fillStyle(color, alpha).fillRect(x, y, width, height);
-  g.lineStyle(thickness, color).strokeRect(x, y, width, height);
+  const line = thickness > 2 ? 2 * PIXEL : PIXEL;
+  const dash = 4 * PIXEL;
+  g.fillStyle(color);
+  for (let along = 0; along < width; along += 2 * dash) {
+    for (const edge of [y, y + height - line]) g.fillRect(x + along, edge, dash, line).fillRect(x + width - along - dash, edge, dash, line);
+  }
+  for (let along = 0; along < height; along += 2 * dash) {
+    for (const edge of [x, x + width - line]) g.fillRect(edge, y + along, line, dash).fillRect(edge, y + height - along - dash, line, dash);
+  }
 }

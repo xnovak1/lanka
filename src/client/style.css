@@ -1,21 +1,84 @@
+@font-face {
+  font-family: 'Jersey 10';
+  src: url('./fonts/jersey-10-latin-400-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Jersey 10';
+  src: url('./fonts/jersey-10-latin-ext-400-normal.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+1E00-1E9F, U+1EF2-1EFF, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'VT323';
+  src: url('./fonts/vt323-latin-400-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'VT323';
+  src: url('./fonts/vt323-latin-ext-400-normal.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+1E00-1E9F, U+1EF2-1EFF, U+2C60-2C7F, U+A720-A7FF;
+}
+
+/*
+ * Everything is on a grid of 2 pixels, like the Map in a window of about 1600 pixels. Jersey 10 is on that grid
+ * at 37.33 pixels, and still has straight edges at one and a half times less on sharp screens.
+ */
 :root {
-  --ink: #232946;
-  --paper: #fffdf6;
-  --sky: #a9defa;
-  --accent: #ffc21a;
-  --danger: #b3202f;
-  font-family: 'Trebuchet MS', 'Segoe UI', system-ui, sans-serif;
-  color: var(--ink);
+  --ink: #1b1430;
+  --window: #2b1d4a;
+  --window-light: #43307a;
+  --window-dark: #1f1538;
+  --cream: #fff1c9;
+  --dim: #cdb9e6;
+  --gold: #ffd36b;
+  --brass: #b06a2c;
+  --danger: #ff9184;
+  --p: 2px;
+  --large: 37.333px;
+  --body: 28px;
+  font: 400 var(--body) / 1.05 'Jersey 10', 'Trebuchet MS', system-ui, sans-serif;
+  color: var(--cream);
+  -webkit-font-smoothing: none;
+  font-synthesis: none;
 }
 
 * {
   box-sizing: border-box;
 }
 
+/* Dark around the Map. The picture stays below, so that it is there when the connection isn't any more. */
+.game {
+  background: var(--ink);
+  box-shadow: 0 0 0 100vmax var(--ink);
+}
+
+/*
+ * Windows of an old role-playing game: ink, brass, and a dark line inside. Shadows without blur leave out the
+ * corners, which makes them stepped.
+ */
+.card,
+.pill {
+  background: linear-gradient(var(--window-light), var(--window) 45%, var(--window-dark));
+  border: 0;
+  border-radius: 0;
+  box-shadow:
+    inset 0 0 0 calc(2 * var(--p)) var(--ink),
+    0 calc(-1 * var(--p)) 0 var(--p) var(--gold),
+    0 0 0 calc(2 * var(--p)) var(--gold),
+    0 calc(2 * var(--p)) 0 calc(1 * var(--p)) var(--brass),
+    0 calc(-3 * var(--p)) 0 0 var(--ink),
+    0 calc(2 * var(--p)) 0 calc(2 * var(--p)) var(--ink),
+    calc(-3 * var(--p)) 0 0 0 var(--ink),
+    calc(3 * var(--p)) 0 0 0 var(--ink),
+    0 calc(8 * var(--p)) 0 0 rgb(27 20 48 / 55%);
+}
+
 body {
   margin: 0;
   min-height: 100vh;
-  background: linear-gradient(var(--sky), #e6f7ff);
+  background: var(--ink) center bottom / cover;
+  image-rendering: pixelated;
 }
 
 #app {
@@ -25,73 +88,115 @@ body {
 }
 
 .card {
-  width: min(100vw - 2rem, 26rem);
-  margin: 1rem;
-  padding: 2rem;
-  background: var(--paper);
-  border: 3px solid var(--ink);
-  border-radius: 1.25rem;
-  box-shadow: 0 6px 0 var(--ink);
+  width: min(100vw - 32px, 480px);
+  margin: 16px;
+  padding: 32px;
 }
 
 .card.wide {
-  width: min(100vw - 2rem, 46rem);
+  width: min(100vw - 32px, 860px);
+}
+
+h1,
+h2,
+th,
+strong {
+  font-weight: 400;
 }
 
 h1 {
   margin: 0;
-  font-size: 2.75rem;
-  letter-spacing: 0.02em;
+  font-size: calc(2 * var(--large));
+  line-height: 0.9;
+  color: var(--gold);
+  text-shadow: 0 4px 0 var(--brass), 4px 4px 0 var(--ink), -4px 0 0 var(--ink), 4px 0 0 var(--ink), 0 -4px 0 var(--ink), 0 8px 0 var(--ink), -4px 4px 0 var(--ink);
+}
+
+.home h1 {
+  font-size: calc(4 * var(--large));
+  line-height: 0.75;
+  margin-bottom: 20px;
+  text-align: center;
+  text-shadow: 0 4px 0 #ffa935, 0 8px 0 #f76f26, 0 12px 0 #8a1838, -4px 0 0 var(--ink), 4px 0 0 var(--ink), 0 -4px 0 var(--ink), -4px 12px 0 var(--ink), 4px 12px 0 var(--ink), 0 16px 0 var(--ink), -4px 6px 0 var(--ink), 4px 6px 0 var(--ink);
+}
+
+.home h1 + p {
+  text-align: center;
 }
 
 h2 {
-  margin: 0 0 0.75rem;
-  font-size: 1.1rem;
+  margin: 0 0 12px;
+  font-size: var(--body);
+  color: var(--gold);
 }
 
 p {
-  margin: 0.5rem 0 1.5rem;
+  margin: 8px 0 24px;
 }
 
 label {
   display: block;
-  margin-bottom: 0.35rem;
-  font-weight: bold;
+  margin-bottom: 5.6px;
+  color: var(--dim);
 }
 
 input,
 select,
 button {
   font: inherit;
-  min-height: 2.9rem;
-  border: 2px solid var(--ink);
-  border-radius: 0.7rem;
-  padding: 0.4rem 0.9rem;
-  color: var(--ink);
+  min-height: 48px;
+  border: 0;
+  border-radius: 0;
+  margin-block: var(--p);
+  padding: 4px 14px;
+  color: var(--cream);
 }
 
 input {
   width: 100%;
 }
 
+/* Carved into the window. */
 input,
 select {
-  background: white;
+  background: #140e26;
+  box-shadow:
+    inset 0 calc(2 * var(--p)) 0 var(--ink),
+    0 calc(-1 * var(--p)) 0 0 var(--ink),
+    calc(-1 * var(--p)) 0 0 0 var(--ink),
+    calc(1 * var(--p)) 0 0 0 var(--ink),
+    0 var(--p) 0 0 #7a62b8;
 }
 
+/* A slab that goes down when it is pressed. */
 button {
-  background: white;
-  font-weight: bold;
+  background: #e9dcff;
+  color: var(--ink);
   white-space: nowrap;
   cursor: pointer;
+  --top: #ffffff;
+  --bottom: #9a86cc;
+  box-shadow:
+    inset 0 calc(2 * var(--p)) 0 var(--top),
+    inset 0 calc(-3 * var(--p)) 0 var(--bottom),
+    0 calc(-1 * var(--p)) 0 0 var(--ink),
+    0 calc(2 * var(--p)) 0 0 var(--ink),
+    calc(-1 * var(--p)) 0 0 0 var(--ink),
+    calc(1 * var(--p)) 0 0 0 var(--ink);
 }
 
 button.primary {
-  background: var(--accent);
+  background: var(--gold);
+  --top: #fffbd8;
+  --bottom: #e08a2e;
 }
 
 button:hover {
-  filter: brightness(0.96);
+  filter: brightness(1.08);
+}
+
+button:active:not(:disabled) {
+  transform: translateY(calc(2 * var(--p)));
 }
 
 button:disabled {
@@ -100,13 +205,12 @@ button:disabled {
 }
 
 :focus-visible {
-  outline: 3px solid #3d7dff;
-  outline-offset: 2px;
+  outline: calc(2 * var(--p)) solid #7dffb0;
+  outline-offset: calc(2 * var(--p));
 }
 
 .message {
   color: var(--danger);
-  font-weight: bold;
 }
 
 .message:empty {
@@ -114,12 +218,12 @@ button:disabled {
 }
 
 .home form {
-  margin-top: 1.5rem;
+  margin-top: 24px;
 }
 
 .home form > button {
   width: 100%;
-  margin-top: 1rem;
+  margin-top: 16px;
 }
 
 /* A long name goes on a second line. */
@@ -129,13 +233,13 @@ button:disabled {
 }
 
 .home .or {
-  margin: 1.25rem 0;
+  margin: 20px 0;
   text-align: center;
 }
 
 .home .join {
   display: flex;
-  gap: 0.6rem;
+  gap: 9.6px;
 }
 
 .home .join input {
@@ -144,34 +248,36 @@ button:disabled {
 }
 
 .home .join input::placeholder {
-  color: #777c92;
+  color: #8f80b4;
 }
 
 .lobby .share {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.75rem 1.5rem;
-  margin-bottom: 1.75rem;
+  gap: 12px 24px;
+  margin-bottom: 28px;
 }
 
 .lobby .code {
-  font-size: 2.75rem;
-  font-weight: bold;
+  font-size: calc(2 * var(--large));
+  line-height: 0.8;
+  color: var(--gold);
+  text-shadow: 0 4px 0 var(--brass);
   letter-spacing: 0.15em;
 }
 
 .lobby .link {
-  flex: 1 1 18rem;
+  flex: 1 1 288px;
   display: flex;
-  gap: 0.6rem;
+  gap: 9.6px;
 }
 
 .lobby .columns {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
-  gap: 1.75rem;
-  margin-bottom: 1.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 28px;
+  margin-bottom: 28px;
 }
 
 .players {
@@ -183,16 +289,17 @@ button:disabled {
 .players li {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
-  padding: 0.25rem 0;
+  gap: 9.6px;
+  padding: 4px 0;
 }
 
 .swatch {
   flex: none;
-  width: 1.4rem;
-  height: 1.4rem;
-  border: 2px solid var(--ink);
-  border-radius: 0.45rem;
+  width: 20px;
+  height: 20px;
+  margin: 2px;
+  /* A gem: stepped corners, and a glint. */
+  box-shadow: inset 4px 4px 0 -2px rgb(255 255 255 / 55%), inset -2px -4px 0 rgb(27 20 48 / 35%), 0 -2px 0 var(--ink), 0 2px 0 var(--ink), -2px 0 0 var(--ink), 2px 0 0 var(--ink);
 }
 
 .players .name {
@@ -200,22 +307,22 @@ button:disabled {
 }
 
 .tag {
-  padding: 0.05rem 0.5rem;
-  border: 2px solid var(--ink);
-  border-radius: 1rem;
-  font-size: 0.8rem;
-  font-weight: bold;
+  padding: 1px 8px 2px;
+  background: #5a4394;
+  color: var(--cream);
+  font-size: 22px;
+  box-shadow: 0 -2px 0 var(--ink), 0 2px 0 var(--ink), -2px 0 0 var(--ink), 2px 0 0 var(--ink);
 }
 
 .controls {
   display: grid;
   grid-template-columns: auto 1fr;
-  gap: 0.5rem 1rem;
+  gap: 8px 16px;
   margin: 0;
 }
 
 .controls dt {
-  font-weight: bold;
+  color: #a8f3d0;
 }
 
 .controls dd {
@@ -225,8 +332,8 @@ button:disabled {
 .lobby .rounds {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  margin-bottom: 1rem;
+  gap: 12px;
+  margin-bottom: 16px;
 }
 
 .lobby .rounds label {
@@ -234,7 +341,7 @@ button:disabled {
 }
 
 .lobby .rounds select {
-  min-width: 5rem;
+  min-width: 88px;
 }
 
 .lobby .rounds select:disabled {
@@ -253,12 +360,12 @@ button:disabled {
 
 .mute {
   position: fixed;
-  top: 0.4rem;
-  right: 0.4rem;
-  width: 2.6rem;
-  min-height: 2.6rem;
-  height: 2.6rem;
-  padding: 0.3rem;
+  top: 6px;
+  right: 6px;
+  width: 42px;
+  min-height: 42px;
+  height: 42px;
+  padding: 8px 6px 12px;
 }
 
 .mute svg {
@@ -267,14 +374,16 @@ button:disabled {
 }
 
 .mute[aria-pressed='true'] {
-  background: #d5d9e6;
+  background: #a596c8;
+  --top: #c4b8e0;
+  --bottom: #75659c;
 }
 
 /* The mute button has the strip beside it, so that it covers no cell of the Map. */
 .game {
   position: relative;
-  width: calc(100vw - 3.4rem);
-  margin-right: 3.4rem;
+  width: calc(100vw - 54.4px);
+  margin-right: 54.4px;
   height: 100vh;
   overflow: hidden;
 }
@@ -287,10 +396,10 @@ button:disabled {
 /* The Map stays usable below it. */
 .hud {
   position: absolute;
-  inset: 0.75rem 0 auto;
+  inset: 14px 0 auto;
   display: grid;
   justify-items: center;
-  gap: 0.5rem;
+  gap: 16px;
   pointer-events: none;
 }
 
@@ -301,23 +410,20 @@ button:disabled {
 /* A line of text above the Map. */
 .pill {
   margin: 0;
-  padding: 0.3rem 1rem;
-  background: var(--paper);
-  border: 3px solid var(--ink);
-  border-radius: 1rem;
-  font-weight: bold;
+  padding: 8px 20px;
 }
 
 .hud .bar {
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: 16px;
 }
 
 .hud .countdown {
   min-width: 2ch;
-  font-size: 1.75rem;
-  line-height: 1;
+  font-size: calc(1.5 * var(--large));
+  line-height: 0.6;
+  color: var(--gold);
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
@@ -343,31 +449,36 @@ button:disabled {
 }
 
 .scores {
-  width: min(100vw - 2rem, 38rem);
-  padding: 1.5rem 2rem;
+  width: min(100vw - 32px, 720px);
+  padding: 24px 32px;
 }
 
 .scores h1 {
-  font-size: 1.75rem;
+  font-size: calc(1.5 * var(--large));
   overflow-wrap: anywhere;
 }
 
 .scores table {
   width: 100%;
-  margin: 1rem 0;
+  margin: 16px 0;
   border-collapse: collapse;
 }
 
 .scores th,
 .scores td {
-  padding: 0.3rem 0.5rem;
+  padding: 4.8px 8px;
   text-align: right;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 
 .scores th {
-  font-size: 0.85rem;
+  font-size: 22px;
+  color: var(--dim);
+}
+
+.scores tbody tr:nth-child(even) td {
+  background: rgb(20 14 38 / 45%);
 }
 
 .scores :is(th, td):nth-child(2) {
@@ -378,14 +489,14 @@ button:disabled {
 .scores .player {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: 9.6px;
   white-space: normal;
   overflow-wrap: anywhere;
 }
 
-.scores .own td {
-  background: #ffefb8;
-  font-weight: bold;
+.scores tbody .own td {
+  background: var(--gold);
+  color: var(--ink);
 }
 
 .scores p {
@@ -394,17 +505,17 @@ button:disabled {
 }
 
 .scores .decided {
-  margin-top: 0.5rem;
+  margin-top: 8px;
   text-align: left;
 }
 
 /* The Map can be clicked everywhere but on the Offer itself, which is gone while placing. */
 .building {
   position: absolute;
-  inset: 4.5rem 0 auto;
+  inset: 82px 0 auto;
   display: grid;
   justify-items: center;
-  gap: 0.6rem;
+  gap: 18px;
   pointer-events: none;
 }
 
@@ -418,8 +529,8 @@ button:disabled {
 
 .building .offer {
   display: flex;
-  gap: 0.75rem;
-  padding: 0 0.75rem;
+  gap: 20px;
+  padding: 0 12px;
 }
 
 .building .offer:empty {
@@ -427,28 +538,31 @@ button:disabled {
 }
 
 .building .offer button {
-  width: 11rem;
+  width: 208px;
   display: grid;
   justify-items: center;
   align-content: start;
-  gap: 0.15rem;
-  padding: 0.6rem;
-  background: var(--paper);
-  border-width: 3px;
-  box-shadow: 0 4px 0 var(--ink);
+  gap: 4px;
+  padding: 12px 10px 16px;
+  background: #f3e2b6;
+  --top: #fffbe6;
+  --bottom: #c08a4a;
   white-space: normal;
   pointer-events: auto;
 }
 
 .building .picture {
-  height: 3.5rem;
+  width: 100%;
+  height: 114px;
   display: grid;
   place-items: center;
+  margin-bottom: 4px;
+  background: #6d4a8c;
+  box-shadow: inset 0 4px 0 #4a2a63, inset 0 0 0 2px var(--ink);
 }
 
 .building .picture img {
-  max-width: 6rem;
-  max-height: 3.25rem;
+  image-rendering: pixelated;
 }
 
 .building .picture img:not([src]) {
@@ -456,8 +570,9 @@ button:disabled {
 }
 
 .building .description {
-  font-size: 0.85rem;
-  font-weight: normal;
+  font-size: 24px;
+  line-height: 0.95;
+  color: #57304a;
 }
 
 /* Covers the whole page, so that nobody goes on playing without a connection. */
@@ -467,7 +582,7 @@ button:disabled {
   z-index: 1;
   display: grid;
   place-items: center;
-  background: rgb(35 41 70 / 45%);
+  background: rgb(27 20 48 / 65%);
 }
 
 .reconnecting .card {
@@ -476,6 +591,5 @@ button:disabled {
 
 .reconnecting p {
   margin-top: 0;
-  font-size: 1.25rem;
-  font-weight: bold;
+  font-size: var(--large);
 }

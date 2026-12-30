@@ -1,39 +1,51 @@
-import Phaser from 'phaser';
 import { SAW_TRACK, sawAt } from '../../../shared/items/definitions/saw.ts';
-import { CELL_SIZE, DANGER, INK } from '../cells.ts';
+import { CELL, CELL_SIZE, PIXEL } from '../cells.ts';
+import { frames, picture, snap, texture } from '../pixels/Art.ts';
+import { P } from '../pixels/palette.ts';
 import type { Drawing } from './Drawing.ts';
 
-const MIDDLE = CELL_SIZE / 2;
-const TEETH = 10;
-const TIP = 15;
-const GAP = 11;
-/** Radians per step. */
-const SPIN = 0.2;
+const TEETH = 8;
+/** Frames until the next tooth is where the one before was. */
+const FRAMES = 4;
+const STEPS_PER_FRAME = 2;
+const SIZE = 19;
+const LENGTH = (SAW_TRACK - 1) * CELL;
 
-/** A steel blade on a dark rail that shows how far it goes. */
+/** A steel blade with a red hub, on an iron rail that shows how far it goes. */
 export const drawSaw: Drawing = (scene, figure) => {
-  const end = SAW_TRACK * CELL_SIZE - MIDDLE;
-  const rail = scene.add.graphics();
-  rail.lineStyle(8, INK).lineBetween(MIDDLE, MIDDLE, end, MIDDLE);
-  rail.lineStyle(3, 0xaab4d6).lineBetween(MIDDLE, MIDDLE, end, MIDDLE);
-  for (const x of [MIDDLE, end]) {
-    rail.fillStyle(INK).fillCircle(x, MIDDLE, 7);
-    rail.fillStyle(0xaab4d6).fillCircle(x, MIDDLE, 4);
-  }
-
-  const blade = scene.add.graphics({ y: MIDDLE, lineJoin: 'round' });
-  const outline = Array.from({ length: 2 * TEETH }, (_, i) => {
-    const angle = (i * Math.PI) / TEETH;
-    const radius = i % 2 === 0 ? TIP : GAP;
-    return new Phaser.Math.Vector2(Math.cos(angle) * radius, Math.sin(angle) * radius);
+  const rail = texture(scene, 'saw-rail', LENGTH + 9, 9, (art) => {
+    for (let x = 4; x < LENGTH + 5; x++) {
+      art.dot(x, 3, P.stone2);
+      art.dot(x, 4, x % 8 < 4 ? P.blood : P.stone0);
+      art.dot(x, 5, P.stone1);
+    }
+    for (const x of [1, LENGTH + 3]) art.rows(['.333.', '32221', '32K21', '32221', '.111.'], { 3: P.stone3, 2: P.stone2, 1: P.stone1, K: P.ink }, x, 2);
+    art.outline(P.ink);
   });
-  blade.fillStyle(0xf4f7ff).fillPoints(outline, true);
-  blade.lineStyle(2.5, INK).strokePoints(outline, true);
-  blade.fillStyle(DANGER).fillCircle(0, 0, 7.5);
-  blade.fillStyle(INK).fillCircle(0, 0, 2.5);
-  figure.add([rail, blade]);
+  const blades = frames(scene, 'saw', FRAMES, SIZE, SIZE, (art, frame) => {
+    const middle = (SIZE - 1) / 2;
+    art.fill((x, y) => {
+      const [dx, dy] = [x - middle, y - middle];
+      const distance = Math.hypot(dx, dy);
+      const turn = (Math.atan2(dy, dx) / (2 * Math.PI)) * TEETH - frame / FRAMES + TEETH;
+      // Every tooth rises slowly and drops at once.
+      const tip = 5.4 + (turn % 1) * 3;
+      if (distance > tip) return undefined;
+      if (distance < 1.2) return P.ink;
+      if (distance < 2.3) return P.dangerLight;
+      if (distance < 4) return P.danger;
+      if (distance > 5.6) return P.stone4;
+      const light = -(dx + dy) / distance;
+      return light > 0.7 ? P.stone4 : light < -0.7 ? P.stone2 : P.stone3;
+    });
+    art.outline(P.ink);
+  });
+  const blade = picture(scene, blades[0]!, 0, (CELL - SIZE) / 2 - 0.5);
+  figure.add([picture(scene, rail, CELL / 2 - 4, CELL / 2 - 5), blade]);
 
   return ({ step }) => {
-    blade.setX(sawAt(step) * CELL_SIZE).setRotation(step * SPIN);
+    blade
+      .setTexture(blades[Math.floor(step / STEPS_PER_FRAME) % FRAMES]!)
+      .setX(snap(sawAt(step) * CELL_SIZE) - ((SIZE + 1) / 2) * PIXEL);
   };
 };

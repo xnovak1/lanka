@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import type { ItemType } from '../../shared/items/catalogue.ts';
 import type { ServerMessage, SessionView } from '../../shared/protocol.ts';
 import { FIRST_MAP } from '../../shared/simulation/firstMap.ts';
-import { CELL_SIZE } from './cells.ts';
+import { CELL_SIZE, PIXEL } from './cells.ts';
 import { RoundScene, type GameContext } from './RoundScene.ts';
 
 export interface LankaGame {
@@ -19,7 +19,8 @@ export function createGame(parent: HTMLElement, context: GameContext): LankaGame
   const round = new RoundScene(context);
   const game = new Phaser.Game({
     type: Phaser.AUTO,
-    backgroundColor: '#a9defa',
+    backgroundColor: '#1b1430',
+    pixelArt: true,
     banner: false,
     // Right-click rotates an Item.
     disableContextMenu: true,
@@ -33,6 +34,8 @@ export function createGame(parent: HTMLElement, context: GameContext): LankaGame
     },
     scene: [round],
   });
+  game.scale.on(Phaser.Scale.Events.RESIZE, () => sharpen(game));
+  game.events.once(Phaser.Core.Events.READY, () => sharpen(game));
   return {
     update: (session) => round.show(session),
     receive: (message) => round.receive(message.state, message.newestInput),
@@ -40,4 +43,14 @@ export function createGame(parent: HTMLElement, context: GameContext): LankaGame
     mute: (isMuted) => round.mute(isMuted),
     destroy: () => game.destroy(true),
   };
+}
+
+/**
+ * Pixels stay hard-edged where each has room for about a whole number of screen pixels, or for so many that
+ * one more or less isn't seen. Otherwise some would be twice as wide as others, and smoothing looks better.
+ */
+function sharpen({ scale, canvas }: Phaser.Game): void {
+  const size = (scale.displaySize.width / scale.gameSize.width) * PIXEL * window.devicePixelRatio;
+  const isEven = Math.abs(size - Math.round(size)) < 0.12;
+  canvas.style.imageRendering = size >= 2.8 || isEven ? 'pixelated' : 'auto';
 }

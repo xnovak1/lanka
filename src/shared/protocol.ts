@@ -18,6 +18,10 @@ export const ROUND_COUNTS = [5, 10, 15, 20] as const;
 export type RoundCount = (typeof ROUND_COUNTS)[number];
 export const DEFAULT_ROUNDS: RoundCount = 20;
 
+/** What can be behind the Map. Every Match has one of them, and it changes nothing about how the Match plays. */
+export const SCENERIES = ['day', 'dusk', 'night'] as const;
+export type Scenery = (typeof SCENERIES)[number];
+
 export type PlayerId = string;
 
 /** Sent by the browser. Every type needs a parser in `src/server/parseClientMessage.ts`. */
@@ -110,7 +114,7 @@ export type PhaseView =
   | ({ name: 'run'; suddenDeath?: true } & RoundView)
   | ({ name: 'scores'; scores: RoundScore[] } & RoundView)
   /** The end of a Match, and whether Sudden Death was played. Everyone with rank 1 has won. */
-  | { name: 'final'; standings: Standing[]; suddenDeath?: true };
+  | { name: 'final'; standings: Standing[]; suddenDeath?: true; scenery: Scenery };
 
 /** What every phase of a Round has in common. */
 export interface RoundView {
@@ -119,6 +123,8 @@ export interface RoundView {
   rounds: number;
   /** Everything placed in this Match that is still on the Map, oldest first. */
   items: readonly PlacedItem[];
+  /** The same for the whole Match. */
+  scenery: Scenery;
 }
 
 /** Where a Player stands in the Match. Lists of these are sorted, best first. */
