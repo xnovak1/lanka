@@ -77,9 +77,11 @@ export function samplesOf(name: SoundName, sampleRate: number): Float32Array<Arr
   const { seconds, volume, wave }: Sound = SOUNDS[name];
   const samples = Float32Array.from({ length: Math.ceil(seconds * sampleRate) }, (_, i) => wave(i / sampleRate));
   const peak = samples.reduce((highest, sample) => Math.max(highest, Math.abs(sample)), 0);
-  // Ends at zero, because a sound that is cut off clicks.
-  const tail = 0.01 * sampleRate;
-  return samples.map((sample, i) => (sample / peak) * volume * Math.min(1, (samples.length - 1 - i) / tail));
+  // Begins and ends at zero, because a sound that is cut off clicks.
+  const [head, tail] = [0.003 * sampleRate, 0.01 * sampleRate];
+  return samples.map(
+    (sample, i) => (sample / peak) * volume * Math.min(1, i / head, (samples.length - 1 - i) / tail),
+  );
 }
 
 /** The phase of a tone that slides from one pitch to another. */
