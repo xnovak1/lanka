@@ -4,20 +4,10 @@ import type { ItemType } from '../../src/shared/items/catalogue.ts';
 import { drawnMap, type GameMap } from '../../src/shared/simulation/GameMap.ts';
 import type { FakePlayer } from '../support/FakePlayer.ts';
 import { TestServer } from '../support/TestServer.ts';
+import { HALL } from '../support/maps.ts';
 
 /** Room to place Items between the Safe Zones, a finish to walk to on the right and a pit on the left. */
 const MAP = drawnMap(['............', '............', '..SSS......F', '..##########']);
-
-/** Long enough for a flamethrower. */
-const HALL = drawnMap([
-  '..................',
-  '..................',
-  '..................',
-  '..................',
-  '..................',
-  'S................F',
-  '##################',
-]);
 
 const ROUNDS = 5;
 const SECOND = 1000;

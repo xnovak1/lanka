@@ -1,11 +1,17 @@
+import { isSuddenDeathOver } from '../../src/server/suddenDeath.ts';
 import type { ItemType } from '../../src/shared/items/catalogue.ts';
 import type { Rotation } from '../../src/shared/items/Item.ts';
-import type { PhaseView, RoundCount } from '../../src/shared/protocol.ts';
+import type { PhaseView, RoundCount, RoundScore } from '../../src/shared/protocol.ts';
 import type { GameMap } from '../../src/shared/simulation/GameMap.ts';
 import type { Button } from '../../src/shared/simulation/buttons.ts';
 import type { Body } from '../../src/shared/simulation/movement.ts';
 import { isRunOver, type Outcome, type RunState } from '../../src/shared/simulation/run.ts';
-import { BUILDING_SECONDS, STEPS_PER_SECOND } from '../../src/shared/simulation/tuning.ts';
+import {
+  BUILDING_SECONDS,
+  RUN_SECONDS,
+  SCORES_SECONDS,
+  STEPS_PER_SECOND,
+} from '../../src/shared/simulation/tuning.ts';
 import type { FakePlayer } from './FakePlayer.ts';
 import { TestServer } from './TestServer.ts';
 
@@ -63,16 +69,9 @@ export class TestRun {
       ...(map && { map }),
       offerFor: (id) => offers.get(id) ?? ['block', 'block', 'block'],
     });
-    const host = await server.connect();
-    const { playerId, session } = await host.create('Player 1');
-    const [players, ids] = [[host], [playerId]];
-    for (let number = 2; number <= count; number++) {
-      const player = await server.connect();
-      ids.push((await player.join(session.code, `Player ${number}`)).playerId);
-      players.push(player);
-    }
-    host.send({ type: 'choose-rounds', rounds });
-    const run = new TestRun(server, session.code, players, ids, offers);
+    const { code, players, ids } = await server.gather(count);
+    players[0]!.send({ type: 'choose-rounds', rounds });
+    const run = new TestRun(server, code, players, ids, offers);
     await run.playAgain(build);
     return run;
   }
@@ -87,7 +86,7 @@ export class TestRun {
   /** Lets the scores and the Building Phase pass, and with that begins the next Run. */
   async next(build?: Builds): Promise<void> {
     this.#prepareOffers(build);
-    this.server.clock.advance(5000 - this.#endedAgo);
+    this.server.clock.advance(SCORES_SECONDS * 1000 - this.#endedAgo);
     await this.#build(build);
   }
 
@@ -152,10 +151,32 @@ export class TestRun {
     return this.body();
   }
 
-  /** Sudden Death is over as soon as somebody finishes. */
+  /** One Player holds these buttons, and the others none. */
+  playOnly(player: number, steps: number, held: Button[]): Promise<Body> {
+    return this.play(steps, ...this.ids.map((_, index) => (index === player ? held : [])));
+  }
+
+  /** Lets time pass until this many seconds after the start of the Run. */
+  async waitUntil(seconds: number): Promise<void> {
+    const steps = Math.round(seconds * STEPS_PER_SECOND) - this.state.step;
+    if (steps <= 0) throw new Error(`Already at step ${this.state.step}`);
+    await this.wait(steps + (steps % STEPS_PER_BROADCAST));
+  }
+
+  /** Lets time pass until the Run has ended. */
+  async finish(): Promise<void> {
+    await this.wait(RUN_SECONDS * STEPS_PER_SECOND);
+  }
+
+  /** The scores of a Run that has ended, in the order the Players joined. */
+  async scores(): Promise<RoundScore[]> {
+    const { phase } = await this.players[0]!.session(({ phase }) => phase.name === 'scores');
+    if (phase.name !== 'scores') throw new Error('Unreachable');
+    return this.ids.map((id) => phase.scores.find(({ player }) => player.id === id)!);
+  }
+
   #isOver(state: RunState): boolean {
-    const hasFinisher = Object.values(state.runners).some(({ outcome }) => outcome?.type === 'finished');
-    return isRunOver(state) || (this.phase.suddenDeath === true && hasFinisher);
+    return this.phase.suddenDeath ? isSuddenDeathOver(state) : isRunOver(state);
   }
 
   /** How the Run has ended for a Player, or undefined if it hasn't. */

@@ -29,6 +29,19 @@ export class TestServer {
     return `http://127.0.0.1:${this.#server.port}`;
   }
 
+  /** Lets this many Players meet in the Lobby of a new Session. The first is the Host. */
+  async gather(count: number): Promise<{ code: string; players: FakePlayer[]; ids: string[] }> {
+    const host = await this.connect();
+    const { playerId, session } = await host.create('Player 1');
+    const [players, ids] = [[host], [playerId]];
+    for (let number = 2; number <= count; number++) {
+      const player = await this.connect();
+      ids.push((await player.join(session.code, `Player ${number}`)).playerId);
+      players.push(player);
+    }
+    return { code: session.code, players, ids };
+  }
+
   connect(): Promise<FakePlayer> {
     return FakePlayer.connect(`ws://127.0.0.1:${this.#server.port}/ws`);
   }
