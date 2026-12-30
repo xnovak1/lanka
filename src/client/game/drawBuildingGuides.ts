@@ -35,7 +35,7 @@ export function drawBuildingGuides(scene: Phaser.Scene, map: GameMap): Phaser.Ga
     }
   });
   const labels = map.safeZones.map((zone) => {
-    const key = textPicture(scene, 'Safe Zone', P.mint, 'large');
+    const key = textPicture(scene, 'Safe Zone', P.mint);
     const { width: textWidth, height: textHeight } = scene.textures.get(key).getSourceImage();
     return picture(scene, key, Math.round((zone.x + zone.width / 2) * CELL - textWidth / 2), zone.y * CELL - textHeight + 2);
   });

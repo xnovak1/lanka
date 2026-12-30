@@ -14,7 +14,6 @@ import { SendAhead } from '../netcode/SendAhead.ts';
 import type { SessionContext } from '../screens/Screen.ts';
 import { GameSounds } from '../sound/GameSounds.ts';
 import type { SoundName } from '../sound/sounds.ts';
-import { CELL_SIZE } from './cells.ts';
 import { Character } from './Character.ts';
 import { drawBuildingGuides } from './drawBuildingGuides.ts';
 import { drawDeath } from './drawDeath.ts';
@@ -24,7 +23,6 @@ import { drawMap } from './drawMap.ts';
 import { ItemPlacer } from './ItemPlacer.ts';
 import { ItemFigures } from './items/ItemFigures.ts';
 import { takeItemPictures } from './items/itemPictures.ts';
-import { NameTag } from './NameTag.ts';
 import { readButtons } from './readButtons.ts';
 import { RunEvents, type RunEvent } from './RunEvents.ts';
 
@@ -168,7 +166,7 @@ export class RoundScene extends Phaser.Scene {
     const own = isRunning ? this.#own.runner : this.#latest?.runners[this.#playerId];
     const onItems = others && shown && rideAlong(others.runners, this.#world, others.moment, shown.step);
     const runners = { ...onItems, ...(own && { [this.#playerId]: own }) };
-    this.#draw(runners, ms);
+    this.#draw(runners);
     for (const event of this.#events.notice(runners, shown)) this.#react(event);
   }
 
@@ -208,7 +206,7 @@ export class RoundScene extends Phaser.Scene {
     this.#sounds?.play(name, { volume, side: (2 * x) / FIRST_MAP.width - 1 });
   }
 
-  #draw(runners: Readonly<Record<PlayerId, Runner>>, ms: number): void {
+  #draw(runners: Readonly<Record<PlayerId, Runner>>): void {
     for (const player of this.#session.players) {
       const runner = runners[player.id];
       if (!runner) continue;
@@ -229,7 +227,5 @@ export class RoundScene extends Phaser.Scene {
       character.destroy();
       this.#characters.delete(id);
     }
-    const tags = [...this.#characters.values()].map(({ tag }) => tag);
-    NameTag.arrange(tags, FIRST_MAP.width * CELL_SIZE, ms);
   }
 }

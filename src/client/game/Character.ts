@@ -3,8 +3,7 @@ import type { PlayerView } from '../../shared/protocol.ts';
 import { bodyBox, type Body } from '../../shared/simulation/movement.ts';
 import { WALL_SLIDE_SPEED } from '../../shared/simulation/tuning.ts';
 import { CELL_SIZE, PIXEL } from './cells.ts';
-import { NameTag } from './NameTag.ts';
-import { texture } from './pixels/Art.ts';
+import { snap, texture } from './pixels/Art.ts';
 import { HERO, HERO_MARGIN, heroPicture, type Pose } from './pixels/hero.ts';
 import { P } from './pixels/palette.ts';
 
@@ -19,7 +18,7 @@ const STREAK_SPEED = 12;
 const DUST_RISE = 26;
 const DUST_SIZES = [4, 3, 2];
 
-/** One Player as drawn on the Map, with their name above. */
+/** One Player as drawn on the Map, with an arrow above the one at this screen. */
 export class Character {
   readonly #scene: Phaser.Scene;
   readonly #color: string;
@@ -30,7 +29,7 @@ export class Character {
   readonly #dust: readonly Phaser.GameObjects.Image[];
   /** Trail above a Player who crouches in mid-air. */
   readonly #streaks: Phaser.GameObjects.Image;
-  readonly tag: NameTag;
+  readonly #arrow: Phaser.GameObjects.Image | undefined;
 
   constructor(scene: Phaser.Scene, player: PlayerView, isLocal: boolean) {
     this.#scene = scene;
@@ -46,7 +45,7 @@ export class Character {
       .setScale(PIXEL);
     // Everyone else is behind the Player at this screen.
     this.#figure = scene.add.container(0, 0, [this.#streaks, this.#hero, ...this.#dust]).setDepth(isLocal ? 2 : 1);
-    this.tag = new NameTag(scene, player, isLocal);
+    if (isLocal) this.#arrow = scene.add.image(0, 0, arrowPicture(scene)).setOrigin(0, 1).setScale(PIXEL).setDepth(4);
   }
 
   show(body: Body): void {
@@ -65,7 +64,7 @@ export class Character {
     this.#showDust(body, y);
     this.#streaks.setVisible(body.crouched && !body.grounded && body.vy > STREAK_SPEED);
     const height = bodyBox(body).height * CELL_SIZE;
-    this.tag.setAnchor(x, y - height - 4);
+    this.#arrow?.setPosition(snap(x - 3.5 * PIXEL), snap(y - height - 4 + PIXEL));
   }
 
   #pose(pose: Pose, flutter: 0 | 1): string {
@@ -88,7 +87,7 @@ export class Character {
 
   destroy(): void {
     this.#figure.destroy();
-    this.tag.destroy();
+    this.#arrow?.destroy();
   }
 }
 
@@ -101,6 +100,13 @@ function poseOf(body: Body, stride: number): Pose {
   }
   if (!body.grounded) return body.vy < 0 ? 'jump' : 'fall';
   return isWalking ? WALK[stride % WALK.length]! : 'stand';
+}
+
+function arrowPicture(scene: Phaser.Scene): string {
+  return texture(scene, 'own-arrow', 7, 5, (art) => {
+    art.rows(['GGGGG', '.GGG.', '..G..'], { G: P.gold }, 1, 1);
+    art.outline(P.ink);
+  });
 }
 
 function dustPicture(scene: Phaser.Scene, size: number): string {
