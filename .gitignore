@@ -2,3 +2,4 @@ node_modules/
 dist/
 test-results/
 playwright-report/
+prototypes/art-styles/screenshots/
