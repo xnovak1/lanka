@@ -7,6 +7,3 @@ export const PIXEL = 2;
 export const CELL = CELL_SIZE / PIXEL;
 
 export const INK = 0x1b1430;
-
-/** Every Trap has some of this, and nothing else does. */
-export const DANGER = 0xe0263f;

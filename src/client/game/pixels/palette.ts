@@ -32,6 +32,7 @@ export const P = {
   wood3: 0xe8ae62,
   wood4: 0xffdf9c,
 
+  // Every Trap has some of these, and nothing else does.
   blood: 0x7d1238,
   danger: 0xe0263f,
   dangerLight: 0xff7a6b,

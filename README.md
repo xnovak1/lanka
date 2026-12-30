@@ -49,7 +49,10 @@ src/
     ├── netcode/            # predicts the own Player, as far ahead as the measured delay asks for,
     │                       # and replays the others smoothly
     ├── sound/              # every sound, made in code, and the mute button's memory
+    ├── fonts/              # the two pixel fonts, with their licences
+    ├── backdrop.ts         # the empty Map behind the pages
     └── game/               # Phaser scenes and drawing, with one file per Item in items/
+        └── pixels/         # the pixel art they share: colours, terrain, scenery, fire, text
 tests/
 ├── server/                 # through the WebSocket protocol
 ├── client/                 # prediction under network delay
@@ -60,6 +63,7 @@ tests/
 - **New message:** add it to `protocol.ts`; a message from the browser also needs a parser in `parseClientMessage.ts`.
 - **Disconnecting:** during a Match a Player keeps their place, marked `away`, until the Lobby. A phase handles this in `playerLeft` and `playerReturned`. With nobody connected, a Match waits at the end of the phase (`session.moveOn`). The token of a Player goes to themselves only, never into a view or a log.
 - **New phase:** add its view to `PhaseView`, a file in `server/phases/`, its place in `Match.ts`, and its screen to `screenFor` in `client/main.ts`.
+- **Pixel art:** everything on the Map is painted in code on one grid, where a cell is 16 by 16 pixels. Paint an `Art` once with `texture` or `frames`, take the colours from `pixels/palette.ts`, and move things with `snap`. Only Traps are striped red and white.
 - **New Item:** describe it in `shared/items/definitions/` and list it in `catalogue.ts`, then draw it in `client/game/items/` and list it in `drawings.ts`. The Building Phase, placing and scoring need no change.
 - **New Combo:** describe it in `shared/items/combos/` and list it in the `catalogue.ts` there, then draw it in `client/game/items/` and list it in `comboDrawings.ts`. Finding its parts, the preview and sharing the points need no change.
 - **New sound:** describe its wave in `client/sound/sounds.ts`, and play it in `RoundScene`. `RunEvents` tells what has just happened in a Run.
