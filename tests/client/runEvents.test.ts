@@ -61,8 +61,8 @@ test('a Player who disconnects dies without falling into the pit', async () => {
 });
 
 test('all fires on the Map light up together, once in every cycle', async () => {
-  // 1.4 seconds of safety, 0.7 of warning and 1.2 of flames.
-  const seen = await eventsOf({ item: 'fireplace', x: 8, y: 2 }, [[400]]);
+  // 2.1 seconds without flames, and 1.2 with them.
+  const seen = await eventsOf({ item: 'flamethrower', x: 8, y: 2 }, [[400]]);
   expect(seen).toEqual(['ignited', 'ignited']);
 });
 

@@ -1,7 +1,7 @@
 import { boxesOverlap, type Box } from '../../simulation/collision.ts';
 import type { GameMap } from '../../simulation/GameMap.ts';
 import { STREAM } from '../definitions/fan.ts';
-import { fireAt } from '../definitions/fireplace.ts';
+import { isBurning } from '../definitions/flamethrower.ts';
 import { facing } from '../facing.ts';
 import { footprint, onMap, type Placement } from '../placing.ts';
 import type { ComboDefinition } from './Combo.ts';
@@ -9,11 +9,11 @@ import type { ComboDefinition } from './Combo.ts';
 /** How much of the stream's width the flames fill. */
 const FLAME_WIDTH = 0.7;
 
-/** The fan blows the flames as far as its stream reaches, whenever the fire burns. */
-export const flamethrower: ComboDefinition = {
-  name: 'Flamethrower',
-  parts: ['fan', 'fireplace'],
-  danger: ([fan], map, step) => (fireAt(step) === 'burning' ? [flames(fan, map)] : []),
+/** The fan blows the flames as far as its stream reaches, whenever the flamethrower burns. */
+export const firestorm: ComboDefinition = {
+  name: 'Firestorm',
+  parts: ['fan', 'flamethrower'],
+  danger: ([fan], map, step) => (isBurning(step) ? [flames(fan, map)] : []),
 };
 
 function flames(fan: Placement, map: GameMap): Box {

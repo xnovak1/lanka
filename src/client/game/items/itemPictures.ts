@@ -10,7 +10,7 @@ const scaleOf = (width: number, height: number) => (height > 3 ? 0.5 : width > 3
 const MARGIN = 6;
 /** A step at which an Item shows better what it does than at the start of a Run. */
 const POSES: Partial<Record<ItemType, number>> = {
-  fireplace: (FIRE.safeSeconds + FIRE.warningSeconds + FIRE.burningSeconds / 2) * STEPS_PER_SECOND,
+  flamethrower: (FIRE.offSeconds + FIRE.burningSeconds / 2) * STEPS_PER_SECOND,
 };
 
 /** Calls back with a picture of every type of Item, as a URL for the page around the game. */

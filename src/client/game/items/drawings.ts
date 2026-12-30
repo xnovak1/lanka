@@ -5,7 +5,7 @@ import { drawConveyorBelt } from './drawConveyorBelt.ts';
 import { drawCrumblingPlatform } from './drawCrumblingPlatform.ts';
 import type { Drawing } from './Drawing.ts';
 import { drawFan } from './drawFan.ts';
-import { drawFireplace } from './drawFireplace.ts';
+import { drawFlamethrower } from './drawFlamethrower.ts';
 import { drawHoney, drawIce } from './drawCoatings.ts';
 import { drawLaser } from './drawLaser.ts';
 import { drawMirror } from './drawMirror.ts';
@@ -24,7 +24,7 @@ export const DRAWINGS: Record<ItemType, Drawing> = {
   conveyorBelt: drawConveyorBelt,
   crumblingPlatform: drawCrumblingPlatform,
   fan: drawFan,
-  fireplace: drawFireplace,
+  flamethrower: drawFlamethrower,
   honey: drawHoney,
   ice: drawIce,
   laser: drawLaser,

@@ -296,14 +296,14 @@ test('Run: a Trap Kill still gives points after the Player who died has disconne
 
 test('Run: both owners of a Combo get their share after disconnecting', async () => {
   map = HALL;
-  offer = ['fan', 'fireplace', 'block'];
+  offer = ['fan', 'flamethrower', 'block'];
   const friends = await gather('Ana', 'Ben', 'Cai');
   const [ana, ben, cai] = friends;
   await start(friends);
-  // A flamethrower along the floor, which nobody can pass.
+  // A firestorm along the floor, which nobody can pass.
   ana!.player.send({ type: 'place', item: 'fan', x: 12, y: 5, rotation: 3 });
   await seen(cai!, 'building');
-  ben!.player.send({ type: 'place', item: 'fireplace', x: 12, y: 3, rotation: 0 });
+  ben!.player.send({ type: 'place', item: 'flamethrower', x: 12, y: 3, rotation: 0 });
   await seen(cai!, 'building');
   // Ana misses the whole Run, and Ben is dead before the fire burns.
   await drop(ana!, cai!);
