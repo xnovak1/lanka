@@ -137,7 +137,7 @@ export class ItemPlacer {
     const { x, y, width, height } = footprint(placement);
     const isAtTop = y < 2;
     const label = this.#scene.add
-      .image((x + width / 2) * CELL_SIZE, (isAtTop ? y + height : y) * CELL_SIZE, textPicture(this.#scene, `${COMBOS[combo.type].name}!`, P.gold, 'large', P.ember0))
+      .image((x + width / 2) * CELL_SIZE, (isAtTop ? y + height : y) * CELL_SIZE, textPicture(this.#scene, `${COMBOS[combo.type].name}!`, P.gold, P.ember0))
       .setScale(PIXEL)
       .setOrigin(0.5, isAtTop ? 0 : 1);
     // Keeps it on the Map.
