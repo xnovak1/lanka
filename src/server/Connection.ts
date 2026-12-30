@@ -1,5 +1,5 @@
 import type { WebSocket } from 'ws';
-import type { ClientMessage, ErrorCode, ServerMessage } from '../shared/protocol.ts';
+import type { ClientMessage, EntryMessage, ErrorCode, ServerMessage } from '../shared/protocol.ts';
 import type { Clock } from './Clock.ts';
 import { parseClientMessage } from './parseClientMessage.ts';
 import { cleanName, nameProblem } from '../shared/playerName.ts';
@@ -61,7 +61,7 @@ export class Connection implements PlayerLink {
     }
   }
 
-  #enterSession(message: Extract<ClientMessage, { type: 'create' | 'join' | 'rejoin' }>): void {
+  #enterSession(message: EntryMessage): void {
     if (message.type === 'rejoin') {
       const session = this.#sessions.find(message.code);
       if (session) this.#takeSeat(session, session.rejoin(message.token, this));

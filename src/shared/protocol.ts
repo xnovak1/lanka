@@ -42,6 +42,9 @@ export type ClientMessage =
   /** Asks for a `pong`, to measure how long messages take. Allowed at any time. */
   | { type: 'ping' };
 
+/** The ways into a Session. */
+export type EntryMessage = Extract<ClientMessage, { type: 'create' | 'join' | 'rejoin' }>;
+
 /** Sent by the server. */
 export type ServerMessage =
   /**

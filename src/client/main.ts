@@ -1,4 +1,4 @@
-import type { ClientMessage, ErrorCode, PhaseView, PlayerId, ServerMessage, SessionView } from '../shared/protocol.ts';
+import type { ClientMessage, EntryMessage, ErrorCode, PhaseView, PlayerId, ServerMessage, SessionView } from '../shared/protocol.ts';
 import { cleanName, isSameName } from '../shared/playerName.ts';
 import { cleanCode } from '../shared/sessionCode.ts';
 import {
@@ -65,7 +65,7 @@ function leaveForGood(message: string): void {
 }
 
 /** Whoever types the name and code of a place that this browser has gets it back. */
-function enter(message: ClientMessage): void {
+function enter(message: EntryMessage): void {
   const saved = savedPlace();
   const isReturn =
     message.type === 'join' &&

@@ -1,4 +1,4 @@
-import { CODE_LENGTH, MAX_NAME_LENGTH, type ClientMessage } from '../../shared/protocol.ts';
+import { CODE_LENGTH, MAX_NAME_LENGTH, type EntryMessage } from '../../shared/protocol.ts';
 import { element } from '../element.ts';
 import type { Place } from '../savedPlace.ts';
 
@@ -12,7 +12,7 @@ export interface HomeScreen {
 export function homeScreen(options: {
   code: string;
   message: string;
-  enter(message: ClientMessage): void;
+  enter(message: EntryMessage): void;
   /** The place that this browser has in a Session, if any. */
   savedPlace(): Place | undefined;
   returnTo(place: Place): void;
@@ -56,7 +56,7 @@ export function homeScreen(options: {
     message.textContent = '';
     for (const button of buttons) button.disabled = true;
   };
-  const enter = (entry: ClientMessage) => {
+  const enter = (entry: EntryMessage) => {
     wait();
     options.enter(entry);
   };
