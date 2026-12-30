@@ -1,81 +1,104 @@
 import type Phaser from 'phaser';
 import type { GameMap } from '../../shared/simulation/GameMap.ts';
-import { CELL_SIZE, INK } from './cells.ts';
+import { CELL } from './cells.ts';
+import { type Art, dither, frames, picture, texture } from './pixels/Art.ts';
+import { LAVA_FRAMES, LAVA_HEIGHT, paintLava } from './pixels/lava.ts';
+import { P } from './pixels/palette.ts';
+import { paintScenery } from './pixels/scenery.ts';
+import { paintTerrain } from './pixels/terrain.ts';
 
-const EARTH = 0xb9774a;
-const EARTH_SPOT = 0xa5673d;
-const GRASS = 0x5cc85a;
-const OUTLINE = 4;
+const LAVA_FRAME_MS = 170;
+const FLAG_FRAMES = 4;
 
-/** Draws everything that never changes: the pit, the start, the finish and the terrain. */
+/** Draws the scenery, the pit, the start, the finish and the terrain. Only the lava and the flags move. */
 export function drawMap(scene: Phaser.Scene, map: GameMap): void {
-  const g = scene.add.graphics();
-  drawPit(g, map);
-  drawStart(g, map);
-  drawFinish(g, map);
-  drawTerrain(g, map);
+  const [width, height] = [map.width * CELL, map.height * CELL];
+  picture(scene, texture(scene, 'scenery', width, height, paintScenery));
+  const lavaFrames = frames(scene, 'lava', LAVA_FRAMES, width, LAVA_HEIGHT, paintLava);
+  const lava = picture(scene, lavaFrames[0]!, 0, height - LAVA_HEIGHT);
+
+  const { start, finish } = map;
+  picture(scene, texture(scene, 'start', 40, 44, paintStart), start.x * CELL - 2, (start.y + start.height) * CELL - 44);
+  const [gateWidth, gateHeight] = [finish.width * CELL + 8, finish.height * CELL + 10];
+  const [left, floor] = [finish.x * CELL - 4, (finish.y + finish.height) * CELL];
+  picture(scene, texture(scene, 'finish', gateWidth, gateHeight, paintFinish), left, floor - gateHeight);
+  const flagFrames = frames(scene, 'flag', FLAG_FRAMES, 14, 12, paintFlag);
+  const flags = [left + 2, left + gateWidth - 5].map((x) => picture(scene, flagFrames[0]!, x, floor - gateHeight - 10));
+
+  picture(scene, texture(scene, 'terrain', width, height, (art) => paintTerrain(art, map)));
+
+  let ticks = 0;
+  scene.time.addEvent({
+    delay: LAVA_FRAME_MS,
+    loop: true,
+    callback: () => {
+      ticks++;
+      lava.setTexture(lavaFrames[ticks % LAVA_FRAMES]!);
+      flags.forEach((flag, index) => flag.setTexture(flagFrames[(ticks + index) % FLAG_FRAMES]!));
+    },
+  });
 }
 
-function drawPit(g: Phaser.GameObjects.Graphics, { width, height }: GameMap): void {
-  const top = (height - 1.25) * CELL_SIZE;
-  g.fillStyle(0x8e3bb8);
-  for (let x = 0; x < width; x += 2) g.fillCircle((x + 1) * CELL_SIZE, top + 6, CELL_SIZE * 0.85);
-  g.fillStyle(0x6d2496);
-  g.fillRect(0, top + CELL_SIZE * 0.4, width * CELL_SIZE, CELL_SIZE);
-}
-
-function drawStart(g: Phaser.GameObjects.Graphics, { start }: GameMap): void {
-  const [x, floor] = [(start.x + 0.4) * CELL_SIZE, (start.y + start.height) * CELL_SIZE];
-  g.fillStyle(INK).fillRect(x - 3, floor - 70, 6, 70);
-  g.fillStyle(0xfffdf6).fillRoundedRect(x - 8, floor - 78, 62, 30, 6);
-  g.lineStyle(OUTLINE, INK).strokeRoundedRect(x - 8, floor - 78, 62, 30, 6);
-  // An arrow pointing along the route.
-  g.fillStyle(0x2fb457).fillRect(x + 4, floor - 67, 24, 8);
-  g.fillTriangle(x + 26, floor - 74, x + 26, floor - 52, x + 44, floor - 63);
-}
-
-function drawFinish(g: Phaser.GameObjects.Graphics, { finish }: GameMap): void {
-  const [left, right] = [finish.x * CELL_SIZE, (finish.x + finish.width) * CELL_SIZE];
-  const [top, floor] = [finish.y * CELL_SIZE, (finish.y + finish.height) * CELL_SIZE];
-  g.fillStyle(0xffffff, 0.45).fillRect(left, top, right - left, floor - top);
-  const square = (right - left) / 6;
-  for (let row = 0; row < 3; row++) {
-    for (let column = 0; column < 6; column++) {
-      g.fillStyle((row + column) % 2 === 0 ? INK : 0xffffff);
-      g.fillRect(left + column * square, top + row * square, square, square);
+/** A wooden signpost with an arrow along the route, and a lantern. */
+function paintStart(art: Art): void {
+  const floor = art.height;
+  art.rect(8, 12, 4, floor - 12, P.wood1);
+  art.rect(8, 12, 1, floor - 12, P.wood2);
+  art.rect(11, 12, 1, floor - 12, P.wood0);
+  // The board ends in a point.
+  for (let y = 0; y < 15; y++) {
+    const tip = 7 - Math.abs(y - 7);
+    for (let x = 2; x < 29 + tip; x++) {
+      const grain = (y === 5 || y === 10) && x % 9 !== 4;
+      art.dot(x, 4 + y, y === 0 ? P.wood4 : y > 12 ? P.wood1 : grain ? P.wood2 : P.wood3);
     }
   }
-  g.lineStyle(OUTLINE, INK).strokeRect(left, top, right - left, 3 * square);
-  g.fillStyle(INK).fillRect(left - 3, top - 8, 6, floor - top + 8);
-  g.fillRect(right - 3, top - 8, 6, floor - top + 8);
+  const arrow = ['.........G....', '.........GG...', 'GGGGGGGGGGGG..', 'GGGGGGGGGGGGG.', 'GGGGGGGGGGGG..', '.........GG...', '.........G....'];
+  art.rows(arrow.map((row) => row.replaceAll('G', 'S')), { S: P.wood0 }, 10, 9);
+  art.rows(arrow, { G: P.leaf1 }, 10, 8);
+  for (const [x, y] of [[4, 6], [4, 16]] as const) art.dot(x, y, P.wood0);
+  art.outline(P.ink);
 }
 
-function drawTerrain(g: Phaser.GameObjects.Graphics, { terrain }: GameMap): void {
-  const covered = (x: number, y: number) =>
-    terrain.some((box) => x >= box.x && x < box.x + box.width && y >= box.y && y < box.y + box.height);
-
-  // One outline around touching boxes: first everything slightly larger, then the insides on top.
-  g.fillStyle(INK);
-  for (const { x, y, width, height } of terrain) {
-    g.fillRect(
-      x * CELL_SIZE - OUTLINE / 2,
-      y * CELL_SIZE - OUTLINE / 2,
-      width * CELL_SIZE + OUTLINE,
-      height * CELL_SIZE + OUTLINE,
-    );
-  }
-  for (const box of terrain) {
-    const [y, bottom] = [box.y * CELL_SIZE, (box.y + box.height) * CELL_SIZE];
-    for (let cell = box.x; cell < box.x + box.width; cell++) {
-      const x = cell * CELL_SIZE;
-      const [left, right] = [covered(cell - 1, box.y) ? 0 : 2, covered(cell + 1, box.y) ? 0 : 2];
-      const isTop = !covered(cell, box.y - 1);
-      const isBottom = !covered(cell, box.y + box.height);
-      g.fillStyle(EARTH);
-      g.fillRect(x + left, y + (isTop ? 2 : 0), CELL_SIZE - left - right, bottom - y - (isTop ? 2 : 0) - (isBottom ? 2 : 0));
-      g.fillStyle(EARTH_SPOT);
-      g.fillCircle(x + 9 + ((cell * 7 + box.y * 5) % 14), y + 19 + ((cell * 3 + box.y) % 6), 3);
-      if (isTop) g.fillStyle(GRASS).fillRect(x + left, y + 2, CELL_SIZE - left - right, 8);
+/** A stone gate under a chequered banner, with golden light inside. */
+function paintFinish(art: Art): void {
+  const { width, height } = art;
+  for (let y = 18; y < height; y++) {
+    for (let x = 6; x < width - 6; x++) {
+      if (dither(x, y, 0.25 + (y / height) * 0.5)) art.dot(x, y, P.ember4, 0.65);
     }
   }
+  for (const x of [1, width - 7]) {
+    for (let y = 6; y < height; y++) {
+      const isJoint = (y - 6) % 7 === 6;
+      art.rect(x, y, 6, 1, isJoint ? P.stone0 : P.stone2);
+      if (isJoint) continue;
+      art.dot(x, y, P.stone3);
+      art.dot(x + 1, y, (y - 6) % 7 === 0 ? P.stone4 : P.stone3);
+      art.dot(x + 5, y, P.stone1);
+    }
+    art.rect(x - 1, 4, 8, 3, P.gold);
+    art.rect(x - 1, 6, 8, 1, P.wood2);
+  }
+  const square = 4;
+  for (let y = 0; y < square * 3; y++) {
+    for (let x = 4; x < width - 4; x++) {
+      const isDark = (Math.floor((x - 4) / square) + Math.floor(y / square)) % 2 === 0;
+      art.dot(x, y + 6, isDark ? P.ink : y > 9 ? P.stone3 : P.white);
+    }
+  }
+  art.rect(4, 4, width - 8, 2, P.gold);
+  art.rect(4, 18, width - 8, 1, P.wood2);
+  for (const x of [0, width - 1]) for (let y = 4; y < height; y++) art.dot(x, y, P.ink);
+  art.rect(0, 3, width, 1, P.ink);
+}
+
+function paintFlag(art: Art, frame: number): void {
+  art.rect(1, 0, 1, 12, P.wood4);
+  for (let x = 2; x < 12; x++) {
+    const wave = Math.round(Math.sin(x / 2 - (frame / FLAG_FRAMES) * Math.PI * 2));
+    const half = Math.max(0, 3 - Math.floor((x - 2) / 4));
+    for (let dy = -half; dy <= half; dy++) art.dot(x, 4 + wave + dy, dy < 0 ? P.leaf3 : P.leaf2);
+  }
+  art.outline(P.ink);
 }

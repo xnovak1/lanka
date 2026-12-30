@@ -1,73 +1,63 @@
-import Phaser from 'phaser';
+import type Phaser from 'phaser';
 import { fireAt } from '../../../shared/items/definitions/fireplace.ts';
-import { CELL_SIZE, DANGER, INK } from '../cells.ts';
+import { CELL } from '../cells.ts';
+import { picture, texture } from '../pixels/Art.ts';
+import { CAMPFIRE, flameFrame, flameFrames, sparkPicture } from '../pixels/fire.ts';
+import { P } from '../pixels/palette.ts';
 import type { Drawing } from './Drawing.ts';
-import { FLAME, spark } from './fire.ts';
 
-const MIDDLE = CELL_SIZE / 2;
-const BOTTOM = 2 * CELL_SIZE;
-/** The top of the logs, where the flames begin. */
-const LOGS = BOTTOM - 13;
-const HEIGHT = LOGS - 3;
+const BOTTOM = 2 * CELL;
+/** Where the flames begin. */
+const COALS = BOTTOM - 7;
+const HEIGHT = COALS - 2;
+const SPARKS = 5;
 
-/** Logs on a red grate. It is cold while safe, glows and throws sparks as a warning, and then burns. */
+const BRAZIER = [
+  '1211111111111211',
+  '3333333333333332',
+  'RRRSSSRRRSSSRRRS',
+  'RRSSSRRRSSSRRRSS',
+  '.12222222222221.',
+  '..1111111111110.',
+  '..12...11...12..',
+  '.112..1111..112.',
+];
+
+/** An iron brazier with red stripes. It is cold while safe, glows and throws sparks as a warning, and then burns. */
 export const drawFireplace: Drawing = (scene, figure) => {
-  const flames = scene.add.graphics();
-  const hearth = scene.add.graphics();
-  hearth.fillStyle(INK).fillRoundedRect(3, LOGS - 2, CELL_SIZE - 6, 9, 4);
-  hearth.fillStyle(0x9c5a3c).fillRoundedRect(5, LOGS, CELL_SIZE - 10, 5, 2);
-  hearth.fillStyle(INK).fillRoundedRect(0, BOTTOM - 9, CELL_SIZE, 9, 3);
-  hearth.fillStyle(DANGER);
-  for (const x of [3, 12.5, 22]) hearth.fillRect(x, BOTTOM - 6, 7, 3);
-  figure.add([flames, hearth]);
+  const shape = { ...CAMPFIRE, width: 15, height: HEIGHT };
+  const { burning, trace } = flameFrames(scene, 'campfire', CELL + 4, HEIGHT + 2, shape);
+  const pilot = flameFrames(scene, 'pilot', CELL, 10, { ...CAMPFIRE, width: 11, height: 9, sway: 1 }).burning;
+  const coals = ([false, true] as const).map((isHot) => texture(scene, `brazier-${isHot}`, CELL, 10, (art) => {
+    art.rows(BRAZIER, { 0: P.stone0, 1: P.stone0, 2: P.stone1, 3: P.stone2, R: P.danger, S: P.stone4 }, 0, 2);
+    for (let x = 2; x < CELL - 2; x++) {
+      if (x % 4 !== 0) art.dot(x, 1, isHot ? P.ember3 : P.earth0);
+      art.dot(x, 2, isHot ? (x % 3 === 0 ? P.ember4 : P.ember2) : x % 3 === 0 ? P.stone0 : P.earth1);
+    }
+    for (let y = 2; y < 8; y++) for (const x of [0, CELL - 1]) if (art.has(x, y)) art.dot(x, y, P.ink);
+    art.outline(P.ink);
+  }));
+  const flames = picture(scene, trace, -2, COALS - HEIGHT);
+  const small = picture(scene, pilot[0]!, 0, COALS - 9);
+  const brazier = picture(scene, coals[0]!, 0, BOTTOM - 10);
+  const sparks = Array.from({ length: SPARKS }, () => picture(scene, sparkPicture(scene)));
+  figure.add([flames, small, ...sparks, brazier]);
 
   return ({ step }) => {
-    flames.clear();
     const fire = fireAt(step);
-    if (fire === 'burning') return burn(flames, step);
-    // A trace of how high the flames will reach.
-    flame(flames, FLAME.orange, 0.3, 26, HEIGHT, 0);
-    if (fire === 'warning') warn(flames, step);
+    flames.setTexture(fire === 'burning' ? burning[flameFrame(step)]! : trace);
+    small.setVisible(fire === 'warning').setTexture(pilot[flameFrame(step)]!);
+    brazier.setTexture(coals[fire === 'safe' ? 0 : 1]!);
+    showSparks(sparks, fire === 'warning', step);
   };
 };
 
-function burn(g: Phaser.GameObjects.Graphics, step: number): void {
-  const flicker = Math.sin(step * 0.55);
-  const sway = Math.sin(step * 0.31) * 3;
-  flame(g, INK, 1, 31, HEIGHT, sway);
-  flame(g, FLAME.orange, 1, 26, HEIGHT - 5, sway);
-  flame(g, FLAME.amber, 1, 18, HEIGHT * 0.66 + flicker * 3, -sway);
-  flame(g, FLAME.pale, 1, 9, HEIGHT * 0.36 - flicker * 2, sway);
-}
-
-function warn(g: Phaser.GameObjects.Graphics, step: number): void {
-  const flicker = Math.sin(step * 0.9);
-  flame(g, INK, 1, 24, 16 + flicker * 2, 0);
-  flame(g, FLAME.amber, 1, 18, 12 + flicker * 2, 0);
-  for (let i = 0; i < 4; i++) {
-    const risen = (step / 24 + i / 4) % 1;
-    const x = MIDDLE + Math.sin(i * 2.4 + risen * 4) * 9;
-    const y = LOGS - 8 - risen * (HEIGHT - 14);
-    spark(g, x, y, 4 - risen * 1.5, 2.6 - risen * 1.2);
-  }
-}
-
-/** A drop standing on the logs, with its tip moved sideways. */
-function flame(
-  g: Phaser.GameObjects.Graphics,
-  color: number,
-  alpha: number,
-  width: number,
-  height: number,
-  sway: number,
-): void {
-  const points = [];
-  for (let i = 0; i <= 24; i++) {
-    const along = i / 12 - 1;
-    const up = 1 - Math.abs(along);
-    // Widest near the bottom and pointed at the top.
-    const half = (width / 2) * Math.sqrt(1 - up) * (0.72 + 1.1 * up * (1 - up));
-    points.push(new Phaser.Math.Vector2(MIDDLE + Math.sign(along) * half + sway * up * up, LOGS + 3 - up * height));
-  }
-  g.fillStyle(color, alpha).fillPoints(points, true);
+function showSparks(sparks: readonly Phaser.GameObjects.Image[], isWarning: boolean, step: number): void {
+  sparks.forEach((spark, index) => {
+    spark.setVisible(isWarning);
+    if (!isWarning) return;
+    const risen = (step / 26 + index / SPARKS) % 1;
+    const x = Math.round(6 + Math.sin(index * 2.4 + risen * 4) * 5);
+    spark.setPosition(x * 2, Math.round(COALS - 6 - risen * (HEIGHT - 8)) * 2);
+  });
 }

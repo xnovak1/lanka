@@ -1,36 +1,43 @@
 import type Phaser from 'phaser';
 import type { GameMap } from '../../shared/simulation/GameMap.ts';
-import { CELL_SIZE } from './cells.ts';
-import { mapLabel } from './mapLabel.ts';
+import { CELL } from './cells.ts';
+import { picture, texture } from './pixels/Art.ts';
+import { P } from './pixels/palette.ts';
+import { textPicture } from './pixels/text.ts';
 
-const SAFE = 0x1f7a4d;
 /** Pixels between the stripes of a Safe Zone. */
-const STRIPES = 16;
+const STRIPES = 10;
 
 /** The cells and the Safe Zones, which only matter while building. */
 export function drawBuildingGuides(scene: Phaser.Scene, map: GameMap): Phaser.GameObjects.Container {
-  const [width, height] = [map.width * CELL_SIZE, map.height * CELL_SIZE];
-  const g = scene.add.graphics();
-  g.lineStyle(1, 0xffffff, 0.35);
-  for (let x = 1; x < map.width; x++) g.lineBetween(x * CELL_SIZE, 0, x * CELL_SIZE, height);
-  for (let y = 1; y < map.height; y++) g.lineBetween(0, y * CELL_SIZE, width, y * CELL_SIZE);
-
-  const labels = map.safeZones.map((zone) => {
-    const [x, y] = [zone.x * CELL_SIZE, zone.y * CELL_SIZE];
-    const [w, h] = [zone.width * CELL_SIZE, zone.height * CELL_SIZE];
-    g.fillStyle(SAFE, 0.18).fillRect(x, y, w, h);
-    g.lineStyle(3, SAFE, 0.3);
-    for (let along = STRIPES; along < w + h; along += STRIPES) {
-      // From the top or right edge down to the left or bottom edge.
-      g.lineBetween(
-        x + Math.min(along, w),
-        y + Math.max(0, along - w),
-        x + Math.max(0, along - h),
-        y + Math.min(along, h),
-      );
+  const [width, height] = [map.width * CELL, map.height * CELL];
+  const guides = texture(scene, 'guides', width, height, (art) => {
+    // Dotted lines, with a small cross in every corner.
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const [column, row] = [x % CELL, y % CELL];
+        if (column !== 0 && row !== 0) continue;
+        const along = column === 0 ? row : column;
+        if (along <= 1 || along === CELL - 1) art.dot(x, y, P.cream, 0.42);
+        else if (along % 2 === 0) art.dot(x, y, P.cream, 0.16);
+      }
     }
-    g.lineStyle(3, SAFE, 0.9).strokeRect(x, y, w, h);
-    return mapLabel(scene, x + w / 2, y - 4, 'Safe Zone', { color: '#1f7a4d', size: 18 }).setOrigin(0.5, 1);
+    for (const zone of map.safeZones) {
+      const [left, top, w, h] = [zone.x * CELL, zone.y * CELL, zone.width * CELL, zone.height * CELL];
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const isEdge = x < 2 || y < 2 || x >= w - 2 || y >= h - 2;
+          const isStripe = (x + y) % STRIPES < 3;
+          if (isEdge) art.dot(left + x, top + y, (x + y) % 8 < 5 ? P.mint : P.leaf0);
+          else art.dot(left + x, top + y, isStripe ? P.mint : P.leaf0, isStripe ? 0.36 : 0.3);
+        }
+      }
+    }
   });
-  return scene.add.container(0, 0, [g, ...labels]).setDepth(5);
+  const labels = map.safeZones.map((zone) => {
+    const key = textPicture(scene, 'Safe Zone', P.mint, 'large');
+    const { width: textWidth, height: textHeight } = scene.textures.get(key).getSourceImage();
+    return picture(scene, key, Math.round((zone.x + zone.width / 2) * CELL - textWidth / 2), zone.y * CELL - textHeight + 2);
+  });
+  return scene.add.container(0, 0, [picture(scene, guides), ...labels]).setDepth(5);
 }

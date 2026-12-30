@@ -1,18 +1,25 @@
 import Phaser from 'phaser';
 import type { PlayerView } from '../../shared/protocol.ts';
-import { INK, INK_CSS } from './cells.ts';
-import { mapLabel } from './mapLabel.ts';
+import { PIXEL } from './cells.ts';
+import { snap, texture } from './pixels/Art.ts';
+import { P } from './pixels/palette.ts';
+import { textPicture } from './pixels/text.ts';
 
-const DOT = 5;
-/** Pixels between the dot and the name. */
-const GAP = 4;
+/** Width of the gem, in Map pixels. */
+const GEM = 7 * PIXEL;
+const GAP = -PIXEL;
+/** Room above the own Player for the arrow. */
+const ARROW = 5 * PIXEL;
 /** How much of the way to its place a tag moves in 60 milliseconds. */
 const EASING = 0.5;
+/** Empty rows below and above the letters, in Map pixels. */
+const [BELOW, ABOVE] = [3 * PIXEL, 3 * PIXEL];
 
-/** The name above a Player, with a dot in their colour for when tags are stacked. */
+/** The name above a Player, with a gem in their colour for when tags are stacked. */
 export class NameTag {
-  readonly #text: Phaser.GameObjects.Text;
-  readonly #dot: Phaser.GameObjects.Arc;
+  readonly #text: Phaser.GameObjects.Image;
+  readonly #gem: Phaser.GameObjects.Image;
+  readonly #arrow: Phaser.GameObjects.Image | undefined;
   readonly #isLocal: boolean;
   /** Where its middle is, and its bottom without any tags in the way. */
   #x = 0;
@@ -24,21 +31,24 @@ export class NameTag {
     // Slightly brighter, because the smoke test finds a Player's body by its exact colour.
     const { color } = Phaser.Display.Color.HexStringToColor(player.color).brighten(6);
     this.#isLocal = isLocal;
-    this.#text = mapLabel(scene, 0, 0, player.name, { color: INK_CSS, size: isLocal ? 18 : 15 })
-      .setOrigin(0, 1)
-      .setDepth(isLocal ? 4 : 3);
-    this.#dot = scene.add.circle(0, 0, DOT, color).setStrokeStyle(2, INK).setDepth(isLocal ? 4 : 3);
+    const depth = isLocal ? 4 : 3;
+    const add = (key: string) => scene.add.image(0, 0, key).setOrigin(0, 1).setScale(PIXEL).setDepth(depth);
+    this.#text = add(textPicture(scene, player.name, isLocal ? P.gold : P.white));
+    this.#gem = add(gemPicture(scene, color));
+    if (isLocal) this.#arrow = add(arrowPicture(scene));
   }
 
   /** Puts it above this point. `arrange` then moves it there. */
   setAnchor(x: number, y: number): void {
     this.#x = x;
-    this.#y = y;
+    this.#y = this.#isLocal ? y - ARROW : y;
+    this.#arrow?.setPosition(snap(x - 3.5 * PIXEL), snap(y + PIXEL));
   }
 
   destroy(): void {
     this.#text.destroy();
-    this.#dot.destroy();
+    this.#gem.destroy();
+    this.#arrow?.destroy();
   }
 
   /**
@@ -48,9 +58,8 @@ export class NameTag {
   static arrange(tags: readonly NameTag[], mapWidth: number, ms: number): void {
     const placed: Phaser.Geom.Rectangle[] = [];
     for (const tag of [...tags].sort((a, b) => Number(b.#isLocal) - Number(a.#isLocal))) {
-      const width = 2 * DOT + GAP + tag.#text.width;
-      // The stroke needs some room, but lines may be close together.
-      const height = tag.#text.height - 5;
+      const width = GEM + GAP + tag.#text.displayWidth;
+      const height = tag.#text.displayHeight - BELOW - ABOVE;
       const left = Phaser.Math.Clamp(tag.#x - width / 2, 2, mapWidth - width - 2);
       const box = new Phaser.Geom.Rectangle(left, tag.#y - height, width, height);
       for (;;) {
@@ -65,8 +74,22 @@ export class NameTag {
 
   #moveTo(left: number, raised: number, ms: number): void {
     this.#raised += (raised - this.#raised) * (1 - EASING ** (ms / 60));
-    const bottom = Math.max(this.#text.height, this.#y - this.#raised);
-    this.#dot.setPosition(left + DOT, bottom - this.#text.height / 2);
-    this.#text.setPosition(left + 2 * DOT + GAP, bottom);
+    const bottom = snap(Math.max(this.#text.displayHeight, this.#y - this.#raised + BELOW));
+    this.#gem.setPosition(snap(left), bottom - 4 * PIXEL);
+    this.#text.setPosition(snap(left) + GEM + GAP, bottom);
   }
+}
+
+function gemPicture(scene: Phaser.Scene, color: number): string {
+  return texture(scene, `gem-${color}`, 7, 7, (art) => {
+    art.rows(['.GG.', 'GWGG', 'GGGG', '.GG.'], { G: color, W: P.white }, 1, 1);
+    art.outline(P.ink);
+  });
+}
+
+function arrowPicture(scene: Phaser.Scene): string {
+  return texture(scene, 'own-arrow', 7, 5, (art) => {
+    art.rows(['GGGGG', '.GGG.', '..G..'], { G: P.gold }, 1, 1);
+    art.outline(P.ink);
+  });
 }

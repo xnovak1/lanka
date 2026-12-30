@@ -1,6 +1,7 @@
 import type { ClientMessage, EntryMessage, ErrorCode, PhaseView, PlayerId, ServerMessage, SessionView } from '../shared/protocol.ts';
 import { cleanName, isSameName } from '../shared/playerName.ts';
 import { cleanCode } from '../shared/sessionCode.ts';
+import { paintBackdrop } from './backdrop.ts';
 import {
   CONNECTION_FAILED,
   ERROR_MESSAGES,
@@ -176,6 +177,7 @@ function stopReturning(): void {
 
 window.addEventListener('online', tryToReturn);
 
+paintBackdrop();
 document.body.append(muteButton());
 place = savedPlace();
 if (place && place.code === cleanCode(linkedCode())) {

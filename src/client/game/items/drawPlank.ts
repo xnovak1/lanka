@@ -1,15 +1,26 @@
-import { CELL_SIZE, INK } from '../cells.ts';
+import { CELL } from '../cells.ts';
+import { picture, texture } from '../pixels/Art.ts';
+import { P } from '../pixels/palette.ts';
 import type { Drawing } from './Drawing.ts';
+import { paintBoard, paintNail } from './wood.ts';
 
-const WIDTH = 3 * CELL_SIZE;
+const WIDTH = 3 * CELL;
 
-/** A wooden beam with a nail at each end. */
+/** Two boards tied together with rope. */
 export const drawPlank: Drawing = (scene, figure) => {
-  const g = scene.add.graphics();
-  g.fillStyle(INK).fillRoundedRect(0, 0, WIDTH, CELL_SIZE, 5);
-  g.fillStyle(0xf0b660).fillRoundedRect(3, 3, WIDTH - 6, CELL_SIZE - 6, 3);
-  g.lineStyle(2, 0xc98a38);
-  g.lineBetween(20, 12, 60, 12).lineBetween(34, 20, 78, 20);
-  g.fillStyle(INK).fillCircle(11, CELL_SIZE / 2, 3).fillCircle(WIDTH - 11, CELL_SIZE / 2, 3);
-  figure.add(g);
+  const key = texture(scene, 'plank', WIDTH, CELL, (art) => {
+    art.rect(1, 1, WIDTH - 2, CELL - 2, P.wood0);
+    paintBoard(art, 1, 1, WIDTH - 2, 7, 1);
+    paintBoard(art, 1, 9, WIDTH - 2, 6, 2);
+    // A knot in the wood.
+    art.rows(['.11.', '1221', '.11.'], { 1: P.wood1, 2: P.wood0 }, 21, 3);
+    for (const x of [8, WIDTH - 13]) {
+      for (let y = 1; y < CELL - 1; y++) {
+        for (let i = 0; i < 5; i++) art.dot(x + i, y, i === 4 ? P.wood1 : (y + i) % 3 === 0 ? 0xc8a077 : P.cream);
+      }
+    }
+    for (const x of [3, WIDTH - 5]) for (const y of [3, 11]) paintNail(art, x, y);
+    art.outline(P.ink);
+  });
+  figure.add(picture(scene, key));
 };

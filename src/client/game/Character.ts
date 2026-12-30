@@ -1,99 +1,88 @@
-import Phaser from 'phaser';
+import type Phaser from 'phaser';
 import type { PlayerView } from '../../shared/protocol.ts';
 import { bodyBox, type Body } from '../../shared/simulation/movement.ts';
-import { BODY_WIDTH, WALL_SLIDE_SPEED } from '../../shared/simulation/tuning.ts';
-import { CELL_SIZE, INK } from './cells.ts';
+import { WALL_SLIDE_SPEED } from '../../shared/simulation/tuning.ts';
+import { CELL_SIZE, PIXEL } from './cells.ts';
 import { NameTag } from './NameTag.ts';
+import { texture } from './pixels/Art.ts';
+import { HERO, HERO_MARGIN, heroPicture, type Pose } from './pixels/hero.ts';
+import { P } from './pixels/palette.ts';
 
-const WIDTH = BODY_WIDTH * CELL_SIZE;
-const FOOT_HEIGHT = 7;
 /** Slower than this, in cells per second, a Player keeps looking the same way. */
 const TURNING_SPEED = 0.5;
-/** Pixels walked per step of the feet. */
-const STRIDE = 14;
+/** Map pixels walked per frame. */
+const STRIDE = 16;
+const WALK: readonly Pose[] = ['stepA', 'pass', 'stepB', 'pass'];
 /** Falling faster than this, in cells per second, a crouched Player leaves streaks. */
 const STREAK_SPEED = 12;
-/** Pixels a puff of dust rises before it is gone. */
+/** Map pixels a puff of dust rises before it is gone. */
 const DUST_RISE = 26;
-const DUST_COLOR = 0xfffdf6;
+const DUST_SIZES = [4, 3, 2];
 
 /** One Player as drawn on the Map, with their name above. */
 export class Character {
+  readonly #scene: Phaser.Scene;
+  readonly #color: string;
+  readonly #isLocal: boolean;
   readonly #figure: Phaser.GameObjects.Container;
-  readonly #feet: readonly Phaser.GameObjects.Rectangle[];
-  readonly #body: Phaser.GameObjects.Rectangle;
-  readonly #eyes: Phaser.GameObjects.Container;
+  readonly #hero: Phaser.GameObjects.Image;
   /** Rises from the feet while sliding down a wall. */
-  readonly #dust: readonly Phaser.GameObjects.Arc[];
-  /** Trail beside a Player who crouches in mid-air. */
-  readonly #streaks: readonly Phaser.GameObjects.Rectangle[];
+  readonly #dust: readonly Phaser.GameObjects.Image[];
+  /** Trail above a Player who crouches in mid-air. */
+  readonly #streaks: Phaser.GameObjects.Image;
   readonly tag: NameTag;
 
   constructor(scene: Phaser.Scene, player: PlayerView, isLocal: boolean) {
-    const color = Phaser.Display.Color.HexStringToColor(player.color).color;
-    this.#feet = [-6, 6].map((x) => scene.add.rectangle(x, -FOOT_HEIGHT / 2, 9, FOOT_HEIGHT, INK));
-    this.#body = scene.add.rectangle(0, 0, WIDTH, WIDTH, color).setRounded(9).setStrokeStyle(3, INK);
-    const eyes = [1, 9].flatMap((x) => [
-      scene.add.ellipse(x, 0, 8, 11, 0xffffff),
-      scene.add.circle(x + 1.5, 1, 2.5, INK),
-    ]);
-    this.#eyes = scene.add.container(0, 0, eyes);
-    this.#dust = [0, 1, 2].map(() => scene.add.circle(0, 0, 4, DUST_COLOR).setStrokeStyle(2, INK));
-    this.#streaks = [-1, 1].map((side) =>
-      scene.add.rectangle(side * (WIDTH / 2 + 5), -12, 4, 34, color).setOrigin(0.5, 1),
-    );
+    this.#scene = scene;
+    this.#color = player.color;
+    this.#isLocal = isLocal;
+    // Its corner is placed so that the feet are at (0, 0).
+    const [left, top] = [-(HERO.width / 2 + HERO_MARGIN) * PIXEL, -(HERO.height + HERO_MARGIN) * PIXEL];
+    this.#hero = scene.add.image(left, top, this.#pose('stand', 0)).setOrigin(0).setScale(PIXEL);
+    this.#dust = DUST_SIZES.map((size) => scene.add.image(0, 0, dustPicture(scene, size)).setOrigin(0).setScale(PIXEL));
+    this.#streaks = scene.add
+      .image((-HERO.width / 2) * PIXEL, -10, streakPicture(scene, player.color))
+      .setOrigin(0, 1)
+      .setScale(PIXEL);
     // Everyone else is behind the Player at this screen.
-    const parts = [...this.#streaks, ...this.#feet, this.#body, this.#eyes, ...this.#dust];
-    this.#figure = scene.add.container(0, 0, parts).setDepth(isLocal ? 2 : 1);
+    this.#figure = scene.add.container(0, 0, [this.#streaks, this.#hero, ...this.#dust]).setDepth(isLocal ? 2 : 1);
     this.tag = new NameTag(scene, player, isLocal);
   }
 
   show(body: Body): void {
     const [x, y] = [body.x * CELL_SIZE, body.y * CELL_SIZE];
-    this.#figure.setPosition(x, y);
+    // An odd number of pixels wide, so the middle is half a pixel off the grid.
+    const middle = (Math.round(x / PIXEL - HERO.width / 2) + HERO.width / 2) * PIXEL;
+    this.#figure.setPosition(middle, Math.round(y / PIXEL) * PIXEL);
     // On a wall, a Player looks away from it, where a jump would lead.
     if (body.slidingOn !== 0) this.#figure.setScale(-body.slidingOn, 1);
     else if (Math.abs(body.vx) > TURNING_SPEED) this.#figure.setScale(Math.sign(body.vx), 1);
 
-    const height = bodyBox(body).height * CELL_SIZE;
-    // The outline is drawn half outside, so the body is smaller to fill just the space it collides with.
-    // On a wall, the feet are beside it instead of below it.
-    const besideFeet = body.slidingOn === 0 ? 0 : FOOT_HEIGHT - 2;
-    const belowFeet = FOOT_HEIGHT - besideFeet;
-    this.#body
-      .setSize(WIDTH - besideFeet - 3, height - belowFeet - 3)
-      .setPosition(besideFeet / 2, -(height + belowFeet) / 2);
-    this.#eyes.setY(-height + (body.crouched ? 11 : 14));
-    this.#showFeet(body, x);
+    const stride = Math.floor(Math.abs(x) / STRIDE);
+    const isMoving = Math.abs(body.vx) > TURNING_SPEED || !body.grounded;
+    const flutter = isMoving ? Math.floor((Math.abs(x) + Math.abs(y)) / STRIDE) % 2 : 0;
+    this.#hero.setTexture(this.#pose(poseOf(body, stride), flutter as 0 | 1));
     this.#showDust(body, y);
-    const isDiving = body.crouched && !body.grounded && body.vy > STREAK_SPEED;
-    for (const streak of this.#streaks) streak.setVisible(isDiving);
+    this.#streaks.setVisible(body.crouched && !body.grounded && body.vy > STREAK_SPEED);
+    const height = bodyBox(body).height * CELL_SIZE;
     this.tag.setAnchor(x, y - height - 4);
   }
 
-  /** Feet walk on the ground, trail behind in mid-air, and push against a wall. */
-  #showFeet(body: Body, x: number): void {
-    const isWalking = body.grounded && Math.abs(body.vx) > TURNING_SPEED;
-    this.#feet.forEach((foot, index) => {
-      const side = index * 2 - 1;
-      if (body.slidingOn !== 0) {
-        foot.setSize(FOOT_HEIGHT, 9).setPosition(-(WIDTH - FOOT_HEIGHT) / 2, -5 - index * 11);
-        return;
-      }
-      const lift = isWalking ? Math.max(0, Math.sin(x / STRIDE + index * Math.PI)) * 5 : 0;
-      const trail = body.grounded ? 0 : Math.min(4, Math.abs(body.vx));
-      foot.setSize(9, FOOT_HEIGHT).setPosition(side * 6 - trail, -FOOT_HEIGHT / 2 - lift);
-    });
+  #pose(pose: Pose, flutter: 0 | 1): string {
+    return heroPicture(this.#scene, this.#color, pose, flutter, this.#isLocal);
   }
 
   #showDust(body: Body, y: number): void {
+    const isSliding = body.slidingOn !== 0 && body.vy >= WALL_SLIDE_SPEED / 2;
     this.#dust.forEach((puff, index) => {
+      puff.setVisible(isSliding);
+      if (!isSliding) return;
       // Follows the way down the wall, so that it needs no clock.
-      const age = (((y * 1.5) / DUST_RISE + index / this.#dust.length) % 1 + 1) % 1;
+      const age = ((((y * 1.5) / DUST_RISE + index / this.#dust.length) % 1) + 1) % 1;
+      const [left, up] = [Math.round(age * 3) - 1, Math.round((age * DUST_RISE) / PIXEL)];
       puff
-        .setVisible(body.slidingOn !== 0 && body.vy >= WALL_SLIDE_SPEED / 2)
-        .setPosition(-WIDTH / 2 + 2 + age * 6, -age * DUST_RISE)
-        .setScale(1.1 - age * 0.8);
+        .setTexture(dustPicture(this.#scene, DUST_SIZES[Math.floor(age * DUST_SIZES.length)]!))
+        .setPosition((left - HERO.width / 2) * PIXEL, -up * PIXEL);
     });
   }
 
@@ -101,4 +90,33 @@ export class Character {
     this.#figure.destroy();
     this.tag.destroy();
   }
+}
+
+function poseOf(body: Body, stride: number): Pose {
+  if (body.slidingOn !== 0) return 'slide';
+  const isWalking = Math.abs(body.vx) > TURNING_SPEED;
+  if (body.crouched) {
+    if (!body.grounded) return 'dive';
+    return isWalking && stride % 2 === 1 ? 'crouchB' : 'crouchA';
+  }
+  if (!body.grounded) return body.vy < 0 ? 'jump' : 'fall';
+  return isWalking ? WALK[stride % WALK.length]! : 'stand';
+}
+
+function dustPicture(scene: Phaser.Scene, size: number): string {
+  return texture(scene, `dust-${size}`, size + 2, size + 2, (art) => {
+    art.rect(1, 1, size, size, P.cream);
+    art.rect(1, size, size, 1, 0xd9b08a);
+    art.outline(P.ink);
+  });
+}
+
+/** Broken lines in the colour of the Player. */
+function streakPicture(scene: Phaser.Scene, hex: string): string {
+  const color = Number.parseInt(hex.slice(1), 16);
+  return texture(scene, `streaks-${hex}`, HERO.width, 30, (art) => {
+    for (const [x, top, bottom] of [[0, 8, 26], [3, 2, 12], [6, 0, 14], [9, 3, 11], [12, 6, 24]] as const) {
+      for (let y = top; y < bottom; y++) if (y > top + 5 || y % 2 === 0) art.dot(x, y, y > bottom - 5 ? P.cream : color);
+    }
+  });
 }

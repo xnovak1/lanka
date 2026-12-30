@@ -1,12 +1,14 @@
-import type Phaser from 'phaser';
+import Phaser from 'phaser';
 import { findCombos } from '../../../shared/items/combos/catalogue.ts';
 import type { PlacedItem } from '../../../shared/items/Item.ts';
 import type { GameMap } from '../../../shared/simulation/GameMap.ts';
 import type { ItemsMoment } from '../../../shared/simulation/run.ts';
+import { PIXEL } from '../cells.ts';
 import { ComboFigure } from './ComboFigure.ts';
 import { ItemFigure } from './ItemFigure.ts';
 
-const POP_MS = 250;
+const POP_MS = 350;
+const POP_HEIGHT = 32;
 
 /** Every Item on the Map, and the Combos they form. */
 export class ItemFigures {
@@ -48,12 +50,16 @@ export class ItemFigures {
     for (const combo of this.#combos) combo.show(moment?.step);
   }
 
+  /** Drops into its cell in whole pixels, because growing would make them uneven. */
   #popIn(figure: ItemFigure): void {
-    this.#scene.tweens.add({
-      targets: figure.containers,
-      scale: { from: 1.5, to: 1 },
-      ease: 'Back.easeOut',
-      duration: POP_MS,
-    });
+    for (const container of figure.containers) {
+      const { y } = container;
+      this.#scene.tweens.add({
+        targets: container,
+        y: { from: y - POP_HEIGHT, to: y },
+        ease: (progress: number) => Math.round(Phaser.Math.Easing.Bounce.Out(progress) * (POP_HEIGHT / PIXEL)) / (POP_HEIGHT / PIXEL),
+        duration: POP_MS,
+      });
+    }
   }
 }

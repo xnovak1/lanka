@@ -4,10 +4,10 @@ import { FIRE, STEPS_PER_SECOND } from '../../../shared/simulation/tuning.ts';
 import { CELL_SIZE } from '../cells.ts';
 import { ItemFigure } from './ItemFigure.ts';
 
-/** Drawn larger than on the Map, so that they stay sharp. */
-const SCALE = 2;
+/** Three screen pixels per pixel of the art. */
+const SCALE = 1.5;
 /** Pixels around the cells, for whatever sticks out. */
-const MARGIN = 4;
+const MARGIN = 6;
 /** A step at which an Item shows better what it does than at the start of a Run. */
 const POSES: Partial<Record<ItemType, number>> = {
   fireplace: (FIRE.safeSeconds + FIRE.warningSeconds + FIRE.burningSeconds / 2) * STEPS_PER_SECOND,
