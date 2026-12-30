@@ -68,7 +68,7 @@ tests/
 - **New Item:** describe it in `shared/items/definitions/` and list it in `catalogue.ts`, then draw it in `client/game/items/` and list it in `drawings.ts`. The Building Phase, placing and scoring need no change.
 - **Firm Items:** set `isFirm` if its solids never move or vanish. Coatings can only lie on those, and a Path ends at them. Anything else solid stops a Projectile only while it is in the way.
 - **New coating:** set `isCoating`, say what it does to Players in `shared/items/coatings.ts`, and give it a look in `drawCoatings.ts`.
-- **Pairs:** an Item with `isPair` is placed with two clicks and sent as one `place` message with an `exit`. On the Map it is two Items that point at each other, and a Bomb that hits one removes both.
+- **Portals:** each is an Item of its own. `linkPortals` pairs them up whenever one is placed or removed, and stores where each leads as its `exit`.
 - **New Trap that fires:** give its definition `fires`, and `shared/items/projectiles.ts` does the rest: the Path, mirrors, obstacles and deaths. See `laser.ts` and `drawLaser.ts`.
 - **New Combo:** describe it in `shared/items/combos/` and list it in the `catalogue.ts` there, then draw it in `client/game/items/` and list it in `comboDrawings.ts`. Finding its parts, the preview and sharing the points need no change.
 - **New sound:** describe its wave in `client/sound/sounds.ts`, and play it in `RoundScene`. `RunEvents` tells what has just happened in a Run.

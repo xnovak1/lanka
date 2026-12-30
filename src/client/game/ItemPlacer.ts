@@ -2,7 +2,8 @@ import Phaser from 'phaser';
 import { definitionOf, type ItemType } from '../../shared/items/catalogue.ts';
 import { COMBOS, findCombos, type Combo } from '../../shared/items/combos/catalogue.ts';
 import type { PlacedItem, Rotation } from '../../shared/items/Item.ts';
-import { bothEnds, canPlace, footprint, onMap, type Placement } from '../../shared/items/placing.ts';
+import { canPlace, footprint, onMap, type Placement } from '../../shared/items/placing.ts';
+import { linkPortals } from '../../shared/items/portals.ts';
 import { pathOf, type Path } from '../../shared/items/projectiles.ts';
 import type { Box } from '../../shared/simulation/collision.ts';
 import type { GameMap } from '../../shared/simulation/GameMap.ts';
@@ -38,8 +39,6 @@ export class ItemPlacer {
   #pointer: Phaser.Input.Pointer | undefined;
   #items: readonly PlacedItem[] = [];
   #preview: Phaser.GameObjects.Container | undefined;
-  /** One end of a pair, while the other is still in the hand. */
-  #first: Placement | undefined;
   /** What the preview was drawn for. */
   #drawnFor = '';
 
@@ -68,21 +67,17 @@ export class ItemPlacer {
   hold(type: ItemType | undefined): void {
     this.#type = type;
     this.#turns = 0;
-    this.#first = undefined;
     this.#pointer = undefined;
   }
 
   /** Draws the preview, given what is on the Map now. */
   update(items: readonly PlacedItem[]): void {
     this.#items = items;
-    // Somebody else was faster.
-    if (this.#first && !canPlace(this.#options.map, items, this.#first)) this.#first = undefined;
     const placement = this.#placement();
-    const isAllowed = placement !== undefined && this.#canPlace(placement);
+    const isAllowed = placement !== undefined && canPlace(this.#options.map, items, placement);
     const combos = placement && isAllowed ? combosWith(placement, items) : [];
-    const first = this.#first;
     const rerouted = placement && isAllowed ? this.#rerouted(placement) : [];
-    const wanted = placement ? JSON.stringify([placement, first, isAllowed, combos, rerouted]) : '';
+    const wanted = placement ? JSON.stringify([placement, isAllowed, combos, rerouted]) : '';
     if (wanted === this.#drawnFor) return;
     this.#drawnFor = wanted;
     this.#preview?.destroy();
@@ -102,25 +97,12 @@ export class ItemPlacer {
 
   #place(): void {
     const placement = this.#placement();
-    if (!placement || !this.#canPlace(placement)) return;
-    if (definitionOf(placement).isPair && !this.#first) {
-      this.#first = placement;
-      return;
-    }
-    const { x, y } = placement;
-    this.#options.place(this.#first ? { ...this.#first, exit: { x, y } } : placement);
-    this.#first = undefined;
-  }
-
-  #canPlace(placement: Placement): boolean {
-    return canPlace(this.#options.map, this.#first ? [...this.#items, this.#first] : this.#items, placement);
+    if (placement && canPlace(this.#options.map, this.#items, placement)) this.#options.place(placement);
   }
 
   /** Everything on the Map if the Player clicked now. The Item in the hand comes last. */
   #with(placement: Placement): Placement[] {
-    if (!this.#first) return [...this.#items, placement];
-    const { x, y } = placement;
-    return [...this.#items, ...bothEnds({ ...this.#first, exit: { x, y } })];
+    return linkPortals<Placement>([...this.#items, placement]);
   }
 
   /** Where the Item would go, with its middle as close to the mouse as whole cells allow. */
@@ -149,10 +131,9 @@ export class ItemPlacer {
     for (const path of rerouted) drawWay(g, path);
 
     const all = this.#with(placement);
-    const added = all.slice(this.#items.length);
-    const figure = added.flatMap(
-      (item) => new ItemFigure(this.#scene, item, surroundingsOf(this.#options.map, all, item)).containers,
-    );
+    const item = all.at(-1)!;
+    if (isAllowed && item.exit) outline(g, footprint({ ...item, ...item.exit }), COMBO, 0.25, 4);
+    const figure = new ItemFigure(this.#scene, item, surroundingsOf(this.#options.map, all, item)).containers;
     for (const container of figure) container.setAlpha(isAllowed ? 0.85 : 0.5);
     const preview = this.#scene.add.container(0, 0, [g, ...figure]).setDepth(DEPTH);
     if (!isAllowed) preview.add(this.#cross(cells));

@@ -26,7 +26,7 @@ export interface PlacedItem {
   readonly x: number;
   readonly y: number;
   readonly rotation: Rotation;
-  /** Where the other one of a pair is. It has the same owner. */
+  /** Where the portal is that this one leads to. Missing while it waits for another. See `linkPortals`. */
   readonly exit?: Cell;
   readonly ownerId: PlayerId;
 }
@@ -77,8 +77,6 @@ export interface ItemDefinition<State = unknown> {
   readonly isMirror?: true;
   /** Whether it takes up no cells, but lies on something firm. See `coatingPieces`. */
   readonly isCoating?: true;
-  /** Whether a Player places two of them at once, each with the place of the other as its `exit`. */
-  readonly isPair?: true;
   /** What flies out of the side it faces. It kills until something solid stops it, see `projectiles.ts`. */
   readonly fires?: ProjectileType;
   /** Touching this kills. */

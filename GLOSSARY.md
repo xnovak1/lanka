@@ -82,7 +82,7 @@ The way that everything a **Trap** fires takes, around mirrors, through **Portal
 _Avoid_: Beam, trajectory
 
 **Portal**:
-A **Helper** with two ends, which one **Player** places together. **Players** and **Projectiles** that go in one end come out of the other.
+A **Helper** that is linked with the next one that any **Player** places. **Players** and **Projectiles** that go into one come out of the other. Alone, it does nothing.
 _Avoid_: Teleporter
 
 **Coating**:

@@ -92,7 +92,7 @@ export class RoundScene extends Phaser.Scene {
     this.#items = new ItemFigures(this, FIRST_MAP);
     this.#placer = new ItemPlacer(this, {
       map: FIRST_MAP,
-      place: ({ type: item, ...where }) => this.#context.send({ type: 'place', item, ...where }),
+      place: ({ type: item, x, y, rotation }) => this.#context.send({ type: 'place', item, x, y, rotation }),
       putBack: this.#context.putBack,
     });
     this.#placer.hold(this.#held);

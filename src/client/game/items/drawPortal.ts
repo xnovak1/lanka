@@ -10,10 +10,10 @@ const ARMS = 2;
 /** One for each pair, so that everyone sees which ends belong together. None is red, which is for Traps. */
 const COLORS = [P.violet1, P.ember3, P.teal2, 0xff7ad1, P.ice1, P.leaf3];
 
-/** An oval ring with a whirl inside. */
+/** An oval ring with a whirl inside. It is grey and still while it leads nowhere. */
 export const drawPortal: Drawing = (scene, figure, _, { pair = 0 }) => {
-  const index = Math.max(0, pair) % COLORS.length;
-  const color = COLORS[index]!;
+  const index = pair === null ? 'alone' : pair % COLORS.length;
+  const color = index === 'alone' ? P.stone2 : COLORS[index]!;
   const [dark, light] = [mix(color, P.ink, 0.65), mix(color, P.white, 0.6)];
   const whirl = frames(scene, `portal-${index}`, FRAMES, WIDTH, HEIGHT, (art, frame) => {
     art.fill((x, y) => {
@@ -30,5 +30,6 @@ export const drawPortal: Drawing = (scene, figure, _, { pair = 0 }) => {
   });
   const image = picture(scene, whirl[0]!);
   figure.add(image);
+  if (pair === null) return;
   return ({ step }) => image.setTexture(whirl[Math.floor(step / STEPS_PER_FRAME) % FRAMES]!);
 };

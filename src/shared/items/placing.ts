@@ -74,9 +74,3 @@ export function canPlace(map: GameMap, items: readonly Placement[], placement: P
   // Bombs go over other Items, because they are meant to remove them.
   return category === 'bomb' || !items.some((item) => !definitionOf(item).isCoating && isBlocked(footprint(item)));
 }
-
-/** An Item where a Player wants it, or both ends of a pair. */
-export function bothEnds({ exit, ...first }: Placement): Placement[] {
-  if (!exit) return [first];
-  return [{ ...first, exit }, { ...first, ...exit, exit: { x: first.x, y: first.y } }];
-}

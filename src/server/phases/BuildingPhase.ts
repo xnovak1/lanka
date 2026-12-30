@@ -1,6 +1,7 @@
 import { definitionOf, type ItemType } from '../../shared/items/catalogue.ts';
 import type { PlacedItem } from '../../shared/items/Item.ts';
-import { bothEnds, canPlace } from '../../shared/items/placing.ts';
+import { canPlace } from '../../shared/items/placing.ts';
+import { linkPortals } from '../../shared/items/portals.ts';
 import type { ClientMessage, PhaseView, PlayerId, RoundView } from '../../shared/protocol.ts';
 import { BUILDING_SECONDS } from '../../shared/simulation/tuning.ts';
 import { drawOffer } from '../drawOffer.ts';
@@ -75,24 +76,19 @@ export class BuildingPhase implements Phase {
     if (items) player.send({ type: 'offer', items });
   }
 
-  #place(player: Player, { item: type, x, y, rotation, exit }: Extract<ClientMessage, { type: 'place' }>): void {
+  #place(player: Player, { item: type, x, y, rotation }: Extract<ClientMessage, { type: 'place' }>): void {
     if (this.#placed.has(player.id)) return;
-    const { rotations, isPair = false } = definitionOf({ type });
-    if (!this.#offers.get(player.id)?.includes(type) || rotation >= rotations || isPair !== (exit !== undefined)) {
+    if (!this.#offers.get(player.id)?.includes(type) || rotation >= definitionOf({ type }).rotations) {
       player.send({ type: 'error', code: 'invalid-message' });
       return;
     }
-    // Nobody places more than one Item in a Round, or one pair.
-    const id = `${player.id}-${this.#options.view.round}`;
-    let items = this.#items;
-    for (const [index, end] of bothEnds({ type, x, y, rotation, ...(exit && { exit }) }).entries()) {
-      if (!canPlace(this.#session.options.map, items, end)) {
-        player.send({ type: 'error', code: 'cells-not-free' });
-        return;
-      }
-      items = [...items, { id: index === 0 ? id : `${id}-exit`, ...end, ownerId: player.id }];
+    if (!canPlace(this.#session.options.map, this.#items, { type, x, y, rotation })) {
+      player.send({ type: 'error', code: 'cells-not-free' });
+      return;
     }
-    this.#items = items;
+    // Nobody places more than one Item in a Round.
+    const id = `${player.id}-${this.#options.view.round}`;
+    this.#items = linkPortals([...this.#items, { id, type, x, y, rotation, ownerId: player.id }]);
     this.#placed.add(player.id);
     this.#session.broadcastSession();
     this.#endIfComplete();

@@ -9,8 +9,9 @@ const MAP = drawnMap([...SKY, `S${'.'.repeat(16)}F`, '#'.repeat(18)]);
 const WITH_PIT = drawnMap([...SKY, `S${'.'.repeat(16)}F`, `#####${'.'.repeat(10)}###`, '.'.repeat(18)]);
 
 /** What a browser notices in a Run on the server while the only Player holds these buttons, a while each. */
-async function eventsOf(build: Build | undefined, played: [steps: number, ...held: Button[]][], map = MAP) {
-  const run = await TestRun.start({ map, build: [build] });
+async function eventsOf(build: Build | Build[] | undefined, played: [steps: number, ...held: Button[]][], map = MAP) {
+  const builds = Array.isArray(build) ? build : [build];
+  const run = await TestRun.start({ map, players: builds.length, build: builds });
   const events = new RunEvents({ map, items: run.phase.items });
   const seen: RunEvent[] = [];
   for (const [steps, ...held] of played) {
@@ -71,6 +72,6 @@ test('a laser is heard every second', async () => {
 });
 
 test('going through a portal is noticed once, and is no jump', async () => {
-  const seen = await eventsOf({ item: 'portal', x: 5, y: 7, exit: { x: 9, y: 7 } }, [[60, 'right']]);
+  const seen = await eventsOf([{ item: 'portal', x: 5, y: 7 }, { item: 'portal', x: 9, y: 7 }], [[60, 'right']]);
   expect(seen).toEqual(['warped']);
 });
