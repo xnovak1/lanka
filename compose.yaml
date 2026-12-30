@@ -4,6 +4,5 @@ services:
     restart: unless-stopped
     environment:
       PORT: 3000
-    # Reachable from this machine only. Coolify's proxy connects to the container directly.
-    ports:
-      - '127.0.0.1:${LANKA_PORT:-3000}:3000'
+    # No `ports`: Coolify's proxy connects to the container directly, and a published port
+    # could already be taken on the server. compose.local.yaml publishes it for local use.

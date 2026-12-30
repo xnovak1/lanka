@@ -1,0 +1,5 @@
+# Added to compose.yaml to try the container on your own computer. Coolify does not read it.
+services:
+  lanka:
+    ports:
+      - '127.0.0.1:${LANKA_PORT:-3000}:3000'
