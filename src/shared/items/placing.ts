@@ -54,7 +54,7 @@ export function firmSolids(map: GameMap, items: readonly Placement[]): Box[] {
 
 /**
  * Whether something deadly or solid could get into a Safe Zone from outside, and trap Players at the
- * start or block the finish. Helpers may reach in, because they do neither.
+ * start or block a finish. Helpers may reach in, because they do neither.
  */
 function reachesSafeZone({ safeZones }: GameMap, placement: Placement): boolean {
   const { category, reach = [] } = definitionOf(placement);

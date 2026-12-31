@@ -6,7 +6,7 @@ export interface Look {
   readonly terrain: TerrainLook;
   readonly pit: PitLook;
   /** Which way the sign at the start points. */
-  readonly sign: 'right' | 'up' | 'both';
+  readonly sign: 'right' | 'up' | 'up and down' | 'both';
   /**
    * What is far behind the Map. Only a Map under the open sky shows the Scenery. All of it is flat colour with
    * few shapes and little contrast, so that Players and Traps stand out.

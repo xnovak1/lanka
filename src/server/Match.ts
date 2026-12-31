@@ -1,10 +1,12 @@
 import { explodeBombs } from '../shared/items/bombs.ts';
+import type { ItemType } from '../shared/items/catalogue.ts';
 import type { PlacedItem } from '../shared/items/Item.ts';
 import { MAPS, type MapId } from '../shared/maps/catalogue.ts';
 import { SCENERIES, type PhaseView, type PlayerId, type RoundView, type Scenery, type Standing } from '../shared/protocol.ts';
 import type { GameMap } from '../shared/simulation/GameMap.ts';
 import type { RunState } from '../shared/simulation/run.ts';
 import { FINAL_SECONDS, SCORES_SECONDS } from '../shared/simulation/tuning.ts';
+import { STEPPING_STONES } from './drawOffer.ts';
 import { BuildingPhase } from './phases/BuildingPhase.ts';
 import { LobbyPhase, type MatchSettings } from './phases/LobbyPhase.ts';
 import { ResultsPhase } from './phases/ResultsPhase.ts';
@@ -28,6 +30,8 @@ export class Match {
   #inRound: readonly PlayerId[] = [];
   /** Whether nobody finished the Run before, so that a way through may have to be opened. */
   #needsBombs = false;
+  /** Whether anybody has finished a Run of this Match yet. */
+  #isCrossed = false;
 
   constructor(session: Session, settings: MatchSettings, mapId: MapId) {
     this.#session = session;
@@ -45,7 +49,7 @@ export class Match {
         map: this.#map,
         playerIds: this.#inRound,
         view: this.#view(),
-        offersBomb: this.#needsBombs,
+        offerOneOf: this.#neededItems(),
         ended: (items) =>
           this.#session.moveOn(() => {
             this.#items = explodeBombs(this.#map, items);
@@ -53,6 +57,13 @@ export class Match {
           }),
       }),
     );
+  }
+
+  /** What every Offer needs one of, so that there is a way to the finish. */
+  #neededItems(): readonly ItemType[] | undefined {
+    // Before there has ever been a way, Bombs would only make it harder to build one.
+    if (this.#map.needsPlatforms && !this.#isCrossed) return STEPPING_STONES;
+    return this.#needsBombs ? ['bomb'] : undefined;
   }
 
   #startRun(): void {
@@ -94,6 +105,7 @@ export class Match {
   #showScores(state: RunState): void {
     const results = scoreRun(state);
     this.#needsBombs = [...results.values()].every(({ place }) => place === undefined);
+    this.#isCrossed ||= !this.#needsBombs;
     for (const [id, { gained }] of results) this.#points.set(id, (this.#points.get(id) ?? 0) + gained);
     const scores = this.#standings().map((standing) => ({
       ...standing,

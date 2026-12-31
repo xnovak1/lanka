@@ -1,4 +1,5 @@
 import type { GameMap } from '../simulation/GameMap.ts';
+import { canyon } from './canyon.ts';
 import { factory } from './factory.ts';
 import { meadow } from './meadow.ts';
 import { mine } from './mine.ts';
@@ -23,6 +24,7 @@ export const MAPS = {
   peak: { name: 'Frozen Peak', description: 'Slide across the lake, climb up, and come back.', map: peak },
   factory: { name: 'Toy Factory', description: 'Belts, lifts, and presses that never stop.', map: factory },
   temple: { name: 'Sun Temple', description: 'Around the great disc: go left, or go right?', map: temple },
+  canyon: { name: 'Canyon', description: 'Two finishes, and nothing in between. Build your own way.', map: canyon },
 } satisfies Record<string, MapEntry>;
 
 export type MapId = keyof typeof MAPS;

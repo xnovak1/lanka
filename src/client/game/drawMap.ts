@@ -11,20 +11,23 @@ import { paintTerrain } from './pixels/terrain.ts';
 const LAVA_FRAME_MS = 170;
 const FLAG_FRAMES = 4;
 
-/** Draws what is behind the Map, the pit, the start, the finish and the terrain. Only the pit and the flags move. */
+/** Draws what is behind the Map, the pit, the start, every finish and the terrain. Only the pit and the flags move. */
 export function drawMap(scene: Phaser.Scene, map: GameMap, look: Look, scenery: Scenery): void {
   const [width, height] = [map.width * CELL, map.height * CELL];
   picture(scene, texture(scene, 'scenery', width, height, (art) => look.paintBackdrop(art, scenery)));
   const lavaFrames = frames(scene, 'lava', LAVA_FRAMES, width, LAVA_HEIGHT, (art, frame) => paintLava(art, frame, look.pit));
   const lava = picture(scene, lavaFrames[0]!, 0, height - LAVA_HEIGHT);
 
-  const { start, finish } = map;
+  const { start, finishes } = map;
   picture(scene, texture(scene, 'start', 40, 44, (art) => paintStart(art, look.sign)), start.x * CELL - 2, (start.y + start.height) * CELL - 44);
-  const [gateWidth, gateHeight] = [finish.width * CELL + 8, finish.height * CELL + 10];
-  const [left, floor] = [finish.x * CELL - 4, (finish.y + finish.height) * CELL];
-  picture(scene, texture(scene, 'finish', gateWidth, gateHeight, paintFinish), left, floor - gateHeight);
   const flagFrames = frames(scene, 'flag', FLAG_FRAMES, 14, 12, paintFlag);
-  const flags = [left + 2, left + gateWidth - 5].map((x) => picture(scene, flagFrames[0]!, x, floor - gateHeight - 10));
+  const flags = finishes.flatMap((finish) => {
+    const [gateWidth, gateHeight] = [finish.width * CELL + 8, finish.height * CELL + 10];
+    const [left, floor] = [finish.x * CELL - 4, (finish.y + finish.height) * CELL];
+    const gate = texture(scene, `finish-${gateWidth}-${gateHeight}`, gateWidth, gateHeight, paintFinish);
+    picture(scene, gate, left, floor - gateHeight);
+    return [left + 2, left + gateWidth - 5].map((x) => picture(scene, flagFrames[0]!, x, floor - gateHeight - 10));
+  });
 
   const terrain = texture(scene, 'terrain', width, height, (art) => {
     paintTerrain(art, map, look.terrain);
@@ -47,6 +50,7 @@ export function drawMap(scene: Phaser.Scene, map: GameMap, look: Look, scenery: 
 const ARROWS: Record<Look['sign'], readonly string[]> = {
   right: ['.........G....', '.........GG...', 'GGGGGGGGGGGG..', 'GGGGGGGGGGGGG.', 'GGGGGGGGGGGG..', '.........GG...', '.........G....'],
   up: ['......G.......', '.....GGG......', '....GGGGG.....', '...GGGGGGG....', '.....GGG......', '.....GGG......', '.....GGG......'],
+  'up and down': ['..G......G....', '.GGG.....G....', 'GGGGG....G....', '..G......G....', '..G....GGGGG..', '..G.....GGG...', '..G......G....'],
   both: ['..G.......G...', '.GG.......GG..', 'GGGGGGGGGGGGG.', 'GGGGGGGGGGGGG.', 'GGGGGGGGGGGGG.', '.GG.......GG..', '..G.......G...'],
 };
 

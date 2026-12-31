@@ -17,8 +17,8 @@ export interface BuildingOptions {
   playerIds: readonly PlayerId[];
   /** The Round, with the Items that are already on the Map. */
   view: RoundView;
-  /** Whether every Offer has to contain a Bomb. */
-  offersBomb: boolean;
+  /** Every Offer has to contain at least one of these. */
+  offerOneOf?: readonly ItemType[] | undefined;
   /** Called once with every Item that is on the Map now. Moves the Session on. */
   ended(items: readonly PlacedItem[]): void;
 }
@@ -40,11 +40,11 @@ export class BuildingPhase implements Phase {
     this.#options = options;
     this.#items = options.view.items;
     const { clock, random, offerFor } = session.options;
-    const { playerIds, view, offersBomb } = options;
+    const { playerIds, view, offerOneOf: oneOf } = options;
     // Somebody else is first in every Round, because rare Items may run out.
     const first = (view.round - 1) % Math.max(1, playerIds.length);
     const order = [...playerIds.slice(first), ...playerIds.slice(0, first)];
-    const drawn = offerFor ? order.map(offerFor) : drawOffers(order.length, random, offersBomb, view.items);
+    const drawn = offerFor ? order.map(offerFor) : drawOffers(order.length, { random, items: view.items, oneOf });
     this.#offers = new Map(order.map((id, index) => [id, drawn[index]!]));
     this.#endsAt = clock.now() + BUILDING_SECONDS * 1000;
     this.#cancel = clock.setTimeout(() => this.#end(), BUILDING_SECONDS * 1000);

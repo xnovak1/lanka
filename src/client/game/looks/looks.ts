@@ -1,7 +1,7 @@
 import type { MapId } from '../../../shared/maps/catalogue.ts';
 import { P } from '../pixels/palette.ts';
 import { paintScenery } from '../pixels/scenery.ts';
-import { carveSun, paintFactory, paintJungle, paintMine, paintPeaks, paintSkyIslands, paintVolcano } from './backdrops.ts';
+import { carveSun, paintCanyon, paintFactory, paintJungle, paintMine, paintPeaks, paintSkyIslands, paintVolcano } from './backdrops.ts';
 import type { Look, PitLook } from './Look.ts';
 
 const LAVA: PitLook = {
@@ -113,5 +113,19 @@ export const LOOKS: Record<MapId, Look> = {
     sign: 'both',
     paintBackdrop: paintJungle,
     decorate: carveSun,
+  },
+  canyon: {
+    terrain: {
+      pattern: 'bricks',
+      rock: [0x4a2338, 0x7a3a3f, 0xa55745, 0xc9784f, 0xe6a066],
+      vein: [0x6b4a52, 0x96706a, 0xbd9880, 0xdfc4a0],
+      cover: [0x8a4a3c, 0xc98a55, 0xe9b873, 0xf7d897, P.cream],
+      coverHeight: 3,
+      isCoverUneven: true,
+      edges: 'none',
+    },
+    pit: { colors: [P.ice3, P.ice2, 0x6cc3e4, P.ice1, 0x3f86c8, P.ice0], haze: P.ice3, hasBubbles: false },
+    sign: 'up and down',
+    paintBackdrop: paintCanyon,
   },
 };

@@ -6,8 +6,8 @@ import { findWay } from '../support/findWay.ts';
 
 const at = (x: number, y: number, width = 2, height = 2): Box => ({ x, y, width, height });
 
-/** The ways to the finish that each Map is meant to have, as places on them. */
-const ROUTES: Record<MapId, Record<string, readonly Box[]>> = {
+/** The ways to the finish that each Map is meant to have, as places on them. Those of the canyon have to be built first. */
+const ROUTES: Record<Exclude<MapId, 'canyon'>, Record<string, readonly Box[]>> = {
   meadow: { low: [at(12, 19), at(31, 18)], high: [at(20, 7)] },
   volcano: {
     left: [at(7, 16), at(14, 13), at(9, 10), at(16, 7)],
@@ -43,7 +43,9 @@ const ROUTES: Record<MapId, Record<string, readonly Box[]>> = {
   },
 };
 
-const routes = MAP_IDS.flatMap((id) => Object.entries(ROUTES[id]).map(([route, places]) => [id, route, places] as const));
+const routes = Object.entries(ROUTES).flatMap(([id, ways]) =>
+  Object.entries(ways).map(([route, places]) => [id as MapId, route, places] as const),
+);
 
 test.each(routes)('the empty %s can be finished along this route: %s', { timeout: 60_000 }, (id, _route, places) => {
   const way = findWay(MAPS[id].map, places);
@@ -56,11 +58,11 @@ test('the tunnel through the peak is a shortcut', { timeout: 60_000 }, () => {
   expect(short!).toBeLessThan(long! - 2);
 });
 
-test.each(MAP_IDS)('the start and the finish of %s have ground below them, and nothing deadly in their Safe Zones', (id) => {
+test.each(MAP_IDS)('the start and every finish of %s have ground below them, and nothing deadly in their Safe Zones', (id) => {
   const map: GameMap = MAPS[id].map;
   const isGround = (x: number, y: number) =>
     map.terrain.some((box) => x >= box.x && x < box.x + box.width && y === box.y);
-  for (const { x, y, width, height } of [map.start, map.finish]) {
+  for (const { x, y, width, height } of [map.start, ...map.finishes]) {
     for (let i = x; i < x + width; i++) expect(isGround(i, y + height)).toBe(true);
   }
   for (const { x, y, width, reach } of map.presses) {
@@ -73,11 +75,11 @@ test.each(MAP_IDS)('the start and the finish of %s have ground below them, and n
 });
 
 test('both ways around the temple are the same', () => {
-  const { terrain, start, finish, fixtures, width } = MAPS.temple.map;
+  const { terrain, start, finishes, fixtures, width } = MAPS.temple.map;
   const mirrored = ({ x, width: size, ...box }: Box) => ({ ...box, width: size, x: width - x - size });
   const cells = (boxes: readonly Box[]) =>
     boxes.flatMap(({ x, y, width: w, height: h }) => Array.from({ length: w * h }, (_, i) => `${x + (i % w)},${y + Math.floor(i / w)}`)).sort();
   expect(cells(terrain.map(mirrored))).toEqual(cells(terrain));
-  expect([start, finish].map(mirrored)).toEqual([start, finish]);
+  expect([start, ...finishes].map(mirrored)).toEqual([start, ...finishes]);
   expect(fixtures).toEqual([]);
 });

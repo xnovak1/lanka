@@ -58,7 +58,7 @@ test('two Players meet in a Session and play a Round of a Match', async ({ serve
 
   // Everyone sees which Map the Host chooses.
   const maps = (page: Page) => page.getByRole('group', { name: 'Map' });
-  await expect(maps(host).locator('canvas')).toHaveCount(7);
+  await expect(maps(host).locator('canvas')).toHaveCount(8);
   await expect(maps(friend).getByRole('button', { name: 'Random' })).toBeDisabled();
   for (const name of ['Random', 'Sun Temple', 'Meadow']) {
     await maps(host).getByRole('button', { name }).click();

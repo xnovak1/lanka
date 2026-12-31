@@ -35,7 +35,7 @@ The part of a **Round** in which every **Player** chooses and places one **Item*
 _Avoid_: Edit phase, party box
 
 **Run**:
-The part of a **Round** in which **Players** race from start to finish with one life each. It has no time limit, and ends once everyone has finished or died.
+The part of a **Round** in which **Players** race from the start to any finish with one life each. It has no time limit, and ends once everyone has finished or died.
 _Avoid_: Playing phase, race
 
 **Sudden Death**:
@@ -45,7 +45,7 @@ _Avoid_: Overtime, tiebreak
 ### The map
 
 **Map**:
-The original level: its terrain, pit, start, finish, **Safe Zones**, **Fixtures** and **Machines**, without any **Items**. The **Host** chooses one of seven for a **Match**, or leaves it to chance.
+The original level: its terrain, pit, start, one finish or more, **Safe Zones**, **Fixtures** and **Machines**, without any **Items**. The **Host** chooses one of eight for a **Match**, or leaves it to chance.
 _Avoid_: Level, stage
 
 **Fixture**:
@@ -61,14 +61,14 @@ The time of day behind the **Map**: day, dusk or night. It is chosen at random f
 _Avoid_: Background, theme
 
 **Safe Zone**:
-An area around the start or finish where no **Item** may be placed, and into which no **Trap**, **Platform** or **Combo** may reach.
+An area around the start or a finish where no **Item** may be placed, and into which no **Trap**, **Platform** or **Combo** may reach.
 
 **Item**:
 Anything a **Player** can place during a **Building Phase**: a **Trap**, a **Helper**, a **Platform** or a **Bomb**.
 _Avoid_: Part, object, block
 
 **Offer**:
-The three random **Items** from which one **Player** picks in a **Building Phase**.
+The three random **Items** from which one **Player** picks in a **Building Phase**. On a **Map** that nobody can cross without building, each one has a **Platform** until somebody finishes for the first time.
 _Avoid_: Hand, choices
 
 **Aim**:
