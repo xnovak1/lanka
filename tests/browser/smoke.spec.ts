@@ -133,6 +133,10 @@ test('two Players meet in a Session and play a Round of a Match', async ({ serve
   for (const page of [host, friend]) {
     await expect(page.getByRole('heading', { name: 'Round 1 of 5' })).toBeVisible();
     await expect(page.getByRole('row', { name: '<b>Ana</b>' })).toContainText('Not finished');
+    // Everyone's own row is gold, whichever row it is: its dark text can't be read on anything else.
+    for (const cell of await page.locator('.own td').all()) {
+      await expect(cell).toHaveCSS('background-color', 'rgb(255, 211, 107)');
+    }
   }
   await friend.keyboard.up('KeyD');
 
