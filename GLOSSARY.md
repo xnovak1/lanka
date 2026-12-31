@@ -68,7 +68,7 @@ Anything a **Player** can place during a **Building Phase**: a **Trap**, a **Hel
 _Avoid_: Part, object, block
 
 **Offer**:
-The three random **Items** from which one **Player** picks in a **Building Phase**. On a **Map** that nobody can cross without building, each one in the first **Round** has a **Platform**.
+The three random **Items** from which one **Player** picks in a **Building Phase**. On a **Map** that nobody can cross without building, each one has a **Platform** until somebody finishes for the first time.
 _Avoid_: Hand, choices
 
 **Aim**:

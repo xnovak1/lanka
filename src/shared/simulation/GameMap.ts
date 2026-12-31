@@ -17,7 +17,7 @@ export interface GameMap extends Machinery {
   readonly safeZones: readonly Box[];
   /** Work like Items, but belong to the Map: nobody owns them, and Bombs don't remove them. */
   readonly fixtures: readonly PlacedItem[];
-  /** Whether nobody can get across without building, so that every Offer of the first Round has a Platform. */
+  /** Whether nobody can get across without building, so that every Offer has a Platform until somebody finishes. */
   readonly needsPlatforms?: boolean;
 }
 

@@ -43,7 +43,7 @@ export function findWay(map: GameMap, places: readonly Box[] = [], { items = [],
   const last = places.at(-1) ?? map.start;
   const distance = (finish: Box) => Math.hypot(finish.x - last.x, finish.y - last.y);
   const goals = [...places, [...map.finishes].sort((a, b) => distance(a) - distance(b))[0]!];
-  const isMoving = map.lifts.length + map.presses.length > 0;
+  const isMoving = map.lifts.length + map.presses.length > 0 || items.some(({ type }) => type === 'movingPlatform');
   const seen = new Set<string>();
   const queue = new Queue();
 

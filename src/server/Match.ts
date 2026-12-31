@@ -30,6 +30,8 @@ export class Match {
   #inRound: readonly PlayerId[] = [];
   /** Whether nobody finished the Run before, so that a way through may have to be opened. */
   #needsBombs = false;
+  /** Whether anybody has finished a Run of this Match yet. */
+  #isCrossed = false;
 
   constructor(session: Session, settings: MatchSettings, mapId: MapId) {
     this.#session = session;
@@ -59,8 +61,9 @@ export class Match {
 
   /** What every Offer needs one of, so that there is a way to the finish. */
   #neededItems(): readonly ItemType[] | undefined {
-    if (this.#needsBombs) return ['bomb'];
-    return this.#round === 1 && this.#map.needsPlatforms ? STEPPING_STONES : undefined;
+    // Before there has ever been a way, Bombs would only make it harder to build one.
+    if (this.#map.needsPlatforms && !this.#isCrossed) return STEPPING_STONES;
+    return this.#needsBombs ? ['bomb'] : undefined;
   }
 
   #startRun(): void {
@@ -102,6 +105,7 @@ export class Match {
   #showScores(state: RunState): void {
     const results = scoreRun(state);
     this.#needsBombs = [...results.values()].every(({ place }) => place === undefined);
+    this.#isCrossed ||= !this.#needsBombs;
     for (const [id, { gained }] of results) this.#points.set(id, (this.#points.get(id) ?? 0) + gained);
     const scores = this.#standings().map((standing) => ({
       ...standing,

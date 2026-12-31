@@ -2,6 +2,8 @@ import { expect, onTestFinished, test } from 'vitest';
 import { drawOffers, STEPPING_STONES } from '../../src/server/drawOffer.ts';
 import { ITEM_TYPES, type ItemType } from '../../src/shared/items/catalogue.ts';
 import type { PlacedItem } from '../../src/shared/items/Item.ts';
+import type { Button } from '../../src/shared/simulation/buttons.ts';
+import { drawnMap } from '../../src/shared/simulation/GameMap.ts';
 import { BUILDING_SECONDS, SCORES_SECONDS } from '../../src/shared/simulation/tuning.ts';
 import { seededRandom } from '../support/seededRandom.ts';
 import { TestServer } from '../support/TestServer.ts';
@@ -34,28 +36,35 @@ test('an Offer that has to contain one of several Items does, and is still rando
   expect(new Set(offers.flat())).toEqual(new Set(ITEM_TYPES));
 });
 
-test('on the canyon, everyone can build a way in the first Round, and only then', async () => {
-  const server = await TestServer.start();
+test('where nobody gets across without building, everyone can build until somebody finishes', async () => {
+  // The way to the right is a walk, and the pit is to the left.
+  const map = drawnMap(['..........', '...SSS...F', '..########'], { needsPlatforms: true });
+  const server = await TestServer.start({ map });
   onTestFinished(() => server.stop());
   const { players } = await server.gather(10);
   const canAllBuild = async () => {
     const offers = await Promise.all(players.map((player) => player.next('offer')));
     return offers.every(({ items }) => canBuild(items));
   };
+  const run = async (held: Button) => {
+    server.clock.advance(BUILDING_SECONDS * 1000);
+    await players[0]!.session(({ phase }) => phase.name === 'run');
+    for (const player of players) {
+      player.send({ type: 'input', step: 1, held: [held] });
+      await player.settled();
+    }
+    server.clock.advance(10_000);
+    await players[0]!.session(({ phase }) => phase.name === 'scores');
+    server.clock.advance(SCORES_SECONDS * 1000);
+  };
 
-  players[0]!.send({ type: 'choose-map', map: 'canyon' });
   players[0]!.send({ type: 'start' });
   expect(await canAllBuild()).toBe(true);
-  server.clock.advance(BUILDING_SECONDS * 1000);
-  await players[0]!.session(({ phase }) => phase.name === 'run');
-  // Nobody has built anything, so everyone falls into the pit.
-  for (const player of players) {
-    player.send({ type: 'input', step: 1, held: ['right'] });
-    await player.settled();
+  for (let round = 1; round <= 3; round++) {
+    await run('left');
+    expect(await canAllBuild()).toBe(true);
   }
-  server.clock.advance(10_000);
-  await players[0]!.session(({ phase }) => phase.name === 'scores');
-  server.clock.advance(SCORES_SECONDS * 1000);
+  await run('right');
   expect(await canAllBuild()).toBe(false);
 });
 
