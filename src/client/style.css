@@ -573,7 +573,8 @@ button:disabled {
   overflow-wrap: anywhere;
 }
 
-.scores tbody .own td {
+/* As specific as the even rows above, so that it wins over their dark background. */
+.scores tbody tr.own td {
   background: var(--gold);
   color: var(--ink);
 }
