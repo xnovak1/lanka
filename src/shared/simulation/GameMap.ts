@@ -11,11 +11,14 @@ export interface GameMap extends Machinery {
   readonly terrain: readonly Box[];
   /** Players begin along the bottom of this area. */
   readonly start: Box;
-  readonly finish: Box;
-  /** Around the start and the finish. */
+  /** Reaching any of them is enough. */
+  readonly finishes: readonly Box[];
+  /** Around the start and every finish. */
   readonly safeZones: readonly Box[];
   /** Work like Items, but belong to the Map: nobody owns them, and Bombs don't remove them. */
   readonly fixtures: readonly PlacedItem[];
+  /** Whether nobody can get across without building, so that every Offer of the first Round has a Platform. */
+  readonly needsPlatforms?: boolean;
 }
 
 /** The parts of a Map that move, or move Players. */
@@ -41,13 +44,15 @@ const ICE_LENGTH = 3;
 
 /**
  * Reads a Map drawn with one character per cell: `#` is terrain, `I` terrain with ice on top, `S` the start,
- * `F` the finish and `.` is empty. `CC` is a crumbling Platform, `>>>` and `<<<` are conveyor belts, and `^` is
+ * `F` a finish and `.` is empty. `CC` is a crumbling Platform, `>>>` and `<<<` are conveyor belts, and `^` is
  * a spring.
  */
-export function drawnMap(rows: readonly string[], machinery: Partial<Machinery> = {}): GameMap {
+export function drawnMap(rows: readonly string[], { needsPlatforms = false, ...machinery }: Partial<Machinery> & Pick<GameMap, 'needsPlatforms'> = {}): GameMap {
   const width = rows[0]?.length ?? 0;
   if (rows.some((row) => row.length !== width)) throw new Error('Every row of a Map must be equally long');
-  const [start, finish] = [areaOf('S', rows), areaOf('F', rows)];
+  const [[start, ...others], finishes] = [areasOf('S', rows), areasOf('F', rows)];
+  if (!start || others.length > 0) throw new Error('A Map has one start');
+  if (finishes.length === 0) throw new Error('The Map has no finish');
   return {
     ...NO_MACHINERY,
     ...machinery,
@@ -55,8 +60,9 @@ export function drawnMap(rows: readonly string[], machinery: Partial<Machinery> 
     height: rows.length,
     terrain: rows.flatMap((row, y) => runsOf('#I', row).map(({ x, length }) => ({ x, y, width: length, height: 1 }))),
     start,
-    finish,
-    safeZones: [start, finish].map((area) => around(area, width, rows.length)),
+    finishes,
+    needsPlatforms,
+    safeZones: [start, ...finishes].map((area) => around(area, width, rows.length)),
     fixtures: rows.flatMap(fixturesIn),
   };
 }
@@ -103,16 +109,15 @@ function around(area: Box, mapWidth: number, mapHeight: number): Box {
   };
 }
 
-/** The smallest box around every cell with this letter. */
-function areaOf(letter: string, rows: readonly string[]): Box {
-  const cells = rows.flatMap((row, y) => [...row].flatMap((cell, x) => (cell === letter ? [{ x, y }] : [])));
-  if (cells.length === 0) throw new Error(`The Map has no ${letter}`);
-  const x = Math.min(...cells.map((cell) => cell.x));
-  const y = Math.min(...cells.map((cell) => cell.y));
-  return {
-    x,
-    y,
-    width: Math.max(...cells.map((cell) => cell.x)) + 1 - x,
-    height: Math.max(...cells.map((cell) => cell.y)) + 1 - y,
-  };
+/** The rectangles that this letter fills. */
+function areasOf(letter: string, rows: readonly string[]): Box[] {
+  const areas: Box[] = [];
+  for (const [y, row] of rows.entries()) {
+    for (const { x, length: width } of runsOf(letter, row)) {
+      const above = areas.findIndex((area) => area.x === x && area.width === width && area.y + area.height === y);
+      if (above < 0) areas.push({ x, y, width, height: 1 });
+      else areas[above] = { ...areas[above]!, height: areas[above]!.height + 1 };
+    }
+  }
+  return areas;
 }

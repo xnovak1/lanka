@@ -1,10 +1,12 @@
 import { explodeBombs } from '../shared/items/bombs.ts';
+import type { ItemType } from '../shared/items/catalogue.ts';
 import type { PlacedItem } from '../shared/items/Item.ts';
 import { MAPS, type MapId } from '../shared/maps/catalogue.ts';
 import { SCENERIES, type PhaseView, type PlayerId, type RoundView, type Scenery, type Standing } from '../shared/protocol.ts';
 import type { GameMap } from '../shared/simulation/GameMap.ts';
 import type { RunState } from '../shared/simulation/run.ts';
 import { FINAL_SECONDS, SCORES_SECONDS } from '../shared/simulation/tuning.ts';
+import { STEPPING_STONES } from './drawOffer.ts';
 import { BuildingPhase } from './phases/BuildingPhase.ts';
 import { LobbyPhase, type MatchSettings } from './phases/LobbyPhase.ts';
 import { ResultsPhase } from './phases/ResultsPhase.ts';
@@ -45,7 +47,7 @@ export class Match {
         map: this.#map,
         playerIds: this.#inRound,
         view: this.#view(),
-        offersBomb: this.#needsBombs,
+        offerOneOf: this.#neededItems(),
         ended: (items) =>
           this.#session.moveOn(() => {
             this.#items = explodeBombs(this.#map, items);
@@ -53,6 +55,12 @@ export class Match {
           }),
       }),
     );
+  }
+
+  /** What every Offer needs one of, so that there is a way to the finish. */
+  #neededItems(): readonly ItemType[] | undefined {
+    if (this.#needsBombs) return ['bomb'];
+    return this.#round === 1 && this.#map.needsPlatforms ? STEPPING_STONES : undefined;
   }
 
   #startRun(): void {

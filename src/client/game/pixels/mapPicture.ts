@@ -22,7 +22,8 @@ export function mapPicture(id: MapId): HTMLCanvasElement {
   for (const updraft of map.updrafts) each(updraft, (x, y) => ((x + y) % 4 === 0 ? art.dot(x, y, P.white) : undefined));
   paintGround(art, map, look);
   paintParts(art, map);
-  for (const [area, color] of [[map.start, P.mint], [map.finish, P.gold]] as const) paintFlag(art, area, color);
+  paintFlag(art, map.start, P.mint);
+  for (const finish of map.finishes) paintFlag(art, finish, P.gold);
 
   const canvas = document.createElement('canvas');
   [canvas.width, canvas.height] = [art.width, art.height];
@@ -89,7 +90,7 @@ function paintParts(art: Art, map: GameMap): void {
   }
 }
 
-/** Where the way begins and where it ends. */
+/** Where the way begins, or where it ends. */
 function paintFlag(art: Art, { x, y, width, height }: Box, color: number): void {
   const [middle, floor] = [Math.round((x + width / 2) * SCALE), (y + height) * SCALE];
   art.rect(middle - 1, floor - 11, 3, 11, P.ink);

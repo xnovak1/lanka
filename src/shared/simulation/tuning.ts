@@ -60,7 +60,7 @@ export const HONEY_WALL_JUMP_PUSH = 6;
 /** How fast a conveyor belt runs. Slower than running, so that Players can get ahead against it. */
 export const BELT_SPEED = 5;
 
-/** How many cells around the start and the finish belong to their Safe Zones. */
+/** How many cells around the start and every finish belong to their Safe Zones. */
 export const SAFE_ZONE_MARGIN = 2;
 
 /** How long a crumbling Platform holds after the first step on it. */

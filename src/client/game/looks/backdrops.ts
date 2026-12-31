@@ -70,6 +70,30 @@ export function paintSkyIslands(art: Art, scenery: Scenery): void {
   for (const [x, y, size] of [[150, 392, 1.7], [330, 404, 2], [520, 396, 1.8], [700, 402, 1.9], [20, 404, 1.6]] as const) paintCloud(art, x, y, size, cloud);
 }
 
+const CANYONS: Record<Scenery, { bands: readonly number[]; far: number; near: number; light: number }> = {
+  day: { bands: [0x8cc3d8, 0xa3cfdb, 0xbbdadb, 0xd2e3d8, 0xe6e8d2], far: 0xd9c9b8, near: 0xcfb09f, light: 0xf8f3d8 },
+  dusk: { bands: [0x3d3068, 0x563b75, 0x74497f, 0x955c84, 0xb57585], far: 0x85527f, near: 0x6a4374, light: 0xe3b094 },
+  night: { bands: [0x1a2145, 0x1f284f, 0x263159, 0x2e3a64], far: 0x2f3966, near: 0x28305a, light: 0x7080ac },
+};
+
+/** A wide open sky over two rows of flat-topped rocks, the farther the paler. */
+export function paintCanyon(art: Art, scenery: Scenery): void {
+  const { bands, far, near, light } = CANYONS[scenery];
+  paintBands(art, bands);
+  if (scenery === 'night') for (let i = 0; i < 50; i++) art.dot(Math.floor(chance(i, 1) * art.width), Math.floor(chance(i, 2) * 240), light);
+  paintDisc(art, 250, 84, 24, light);
+  const rows = [
+    { color: far, ground: 330, rocks: [[96, 206, 46], [300, 236, 30], [470, 186, 58], [668, 222, 40]] },
+    { color: near, ground: 364, rocks: [[14, 262, 54], [214, 286, 40], [386, 270, 30], [574, 280, 62], [752, 254, 44]] },
+  ] as const;
+  for (const { color, ground, rocks } of rows) {
+    // Steep down to a slope of rubble.
+    const isRock = (x: number, y: number) =>
+      rocks.some(([middle, top, half]) => y > top && Math.abs(x - middle) < half + (y - top) * 0.08 + Math.max(0, y - top - 50) * 0.3);
+    art.fill((x, y) => (y > ground + Math.sin(x / 60) * 5 || isRock(x, y) ? color : undefined));
+  }
+}
+
 /** Cold clear air: three ranges, the farther the paler, with snow on every peak. */
 export function paintPeaks(art: Art): void {
   paintBands(art, [0x7c9fcf, 0x8caed8, 0x9dbde0, 0xafcce8, 0xc2dbef]);

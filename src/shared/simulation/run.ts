@@ -254,7 +254,7 @@ function outcomeOf(
   // Whoever touches several Traps at once dies to the one placed first.
   const danger = dangers.find((danger) => boxesOverlap(box, danger.box));
   if (danger) return { outcome: { type: 'died', step, trapOwnerIds: danger.ownerIds } };
-  if (boxesOverlap(box, map.finish)) return { outcome: { type: 'finished', step } };
+  if (map.finishes.some((finish) => boxesOverlap(box, finish))) return { outcome: { type: 'finished', step } };
   return {};
 }
 

@@ -34,12 +34,15 @@ export interface Way {
 }
 
 /**
- * Plays a Map with the real simulation until it finds a way to the finish that touches all of these places in
+ * Plays a Map with the real simulation until it finds a way to a finish that touches all of these places in
  * this order. Returns undefined if it can't find one, which with enough tries means that there is none.
  */
 export function findWay(map: GameMap, places: readonly Box[] = [], { items = [], tries = 60_000 }: { items?: readonly PlacedItem[]; tries?: number } = {}): Way | undefined {
   const world = createWorld(map, items);
-  const goals = [...places, map.finish];
+  // The finish nearest to where the places lead.
+  const last = places.at(-1) ?? map.start;
+  const distance = (finish: Box) => Math.hypot(finish.x - last.x, finish.y - last.y);
+  const goals = [...places, [...map.finishes].sort((a, b) => distance(a) - distance(b))[0]!];
   const isMoving = map.lifts.length + map.presses.length > 0;
   const seen = new Set<string>();
   const queue = new Queue();
