@@ -5,6 +5,8 @@ export interface PlayerLink {
   send(message: ServerMessage): void;
   /** Another link to the same Player is used from now on. */
   replaced(): void;
+  /** The Host has removed the Player. */
+  removed(): void;
 }
 
 /** Someone's place in a Session, which they keep for a while when their connection ends. */
@@ -38,6 +40,13 @@ export class Player {
 
   disconnect(): void {
     this.#link = undefined;
+  }
+
+  /** Disconnects, and lets their browser know that it was the Host's wish. */
+  remove(): void {
+    const before = this.#link;
+    this.#link = undefined;
+    before?.removed();
   }
 
   send(message: ServerMessage): void {

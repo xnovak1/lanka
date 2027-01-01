@@ -31,7 +31,8 @@ export type PlayerId = string;
 
 /** Sent by the browser. Every type needs a parser in `src/server/parseClientMessage.ts`. */
 export type ClientMessage =
-  | { type: 'create'; name: string }
+  /** A Session is private unless this asks for a public one. */
+  | { type: 'create'; name: string; isPublic?: true }
   | { type: 'join'; code: string; name: string }
   /**
    * Returns to the place that belongs to this token. If the Player is still connected elsewhere, for example
@@ -41,7 +42,15 @@ export type ClientMessage =
   /** Only from the Host, in the Lobby. */
   | { type: 'choose-rounds'; rounds: RoundCount }
   | { type: 'choose-map'; map: MapChoice }
+  /** Whether anybody can find the Session in the list and join it. */
+  | { type: 'choose-access'; isPublic: boolean }
   | { type: 'start' }
+  /** Only from the Host, at any time. The Player loses their place, but may join again. */
+  | { type: 'remove'; playerId: PlayerId }
+  /** Gives up the place in the Session at once, unlike a lost connection. */
+  | { type: 'leave' }
+  /** Asks for the public Sessions, now and whenever they change, until this connection enters a Session. */
+  | { type: 'list' }
   /** Places an Item from the Player's Offer. `x` and `y` are its top left cell, however it is turned. */
   | { type: 'place'; item: ItemType; x: number; y: number; rotation: Rotation }
   /** Where the Player holds an Item from their Offer now, or nothing if they don't hold one over the Map any more. */
@@ -75,10 +84,20 @@ export type ServerMessage =
    * step for which this Player's input has arrived, so that their browser can send neither too late
    * nor needlessly early.
    */
-  | { type: 'run'; state: RunState; newestInput: number }
+  | {
+      type: 'run';
+      state: RunState;
+      newestInput: number;
+      /** Only for an idle Player who is about to die for it: in how many seconds, rounded up. */
+      idleSecondsLeft?: number;
+    }
+  /** Answers `list`: every public Session that has a free place, those without a Match first. */
+  | { type: 'public-sessions'; sessions: readonly PublicSessionView[] }
   | { type: 'error'; code: ErrorCode }
   /** Another connection has taken over this Player. The server closes this one. */
   | { type: 'replaced' }
+  /** The Host has removed this Player. The server closes the connection. */
+  | { type: 'removed' }
   /** Sent every few seconds, so that a browser can tell a quiet connection from a broken one. */
   | { type: 'alive' }
   /** Answers a `ping` at once. */
@@ -99,8 +118,20 @@ export type ErrorCode =
   /** The Item stays with the Player, who can try again. */
   | 'cells-not-free';
 
+/** What anybody may know about a public Session before joining it. */
+export interface PublicSessionView {
+  code: string;
+  hostName: string;
+  /** How many places are taken. */
+  players: number;
+  map: MapChoice;
+  /** Missing while no Round is being played. */
+  playing?: Pick<RoundView, 'round' | 'rounds'>;
+}
+
 export interface SessionView {
   code: string;
+  isPublic: boolean;
   hostId: PlayerId;
   players: PlayerView[];
   phase: PhaseView;

@@ -1,26 +1,25 @@
 import { CODE_LENGTH, MAX_NAME_LENGTH, type EntryMessage } from '../../shared/protocol.ts';
 import { element } from '../element.ts';
 import type { Place } from '../savedPlace.ts';
-
-export interface HomeScreen {
-  readonly root: HTMLElement;
-  /** Shows why entering a Session failed, and lets the Player try again. */
-  fail(message: string): void;
-}
+import type { EntryScreen } from './EntryScreen.ts';
 
 /** Where a Player types a name, then creates a Session or joins one, or returns to the one they were in. */
 export function homeScreen(options: {
+  name: string;
   code: string;
   message: string;
   enter(message: EntryMessage): void;
   /** The place that this browser has in a Session, if any. */
   savedPlace(): Place | undefined;
   returnTo(place: Place): void;
-}): HomeScreen {
+  /** Shows the public Sessions, to join one with this name. */
+  findPublic(name: string): void;
+}): EntryScreen {
   const invited = options.code !== '';
 
   const name = element('input', {
     id: 'name',
+    value: options.name,
     maxLength: MAX_NAME_LENGTH,
     autocomplete: 'off',
     autofocus: true,
@@ -42,7 +41,8 @@ export function homeScreen(options: {
   );
   const joinButton = element('button', { type: 'button', className: invited ? 'primary' : '' }, 'Join');
   const returnButton = element('button', { type: 'button', className: 'return' });
-  const buttons = [createButton, joinButton, returnButton];
+  const findButton = element('button', { type: 'button' }, 'Find a public Session');
+  const buttons = [createButton, findButton, joinButton, returnButton];
 
   /** The place can go while this page is shown. */
   const showReturn = () => {
@@ -64,6 +64,7 @@ export function homeScreen(options: {
   const join = () => enter({ type: 'join', code: code.value, name: name.value });
   createButton.addEventListener('click', create);
   joinButton.addEventListener('click', join);
+  findButton.addEventListener('click', () => options.findPublic(name.value));
   returnButton.addEventListener('click', () => {
     const place = options.savedPlace();
     if (!place) return showReturn();
@@ -77,6 +78,7 @@ export function homeScreen(options: {
     element('label', { htmlFor: 'name' }, 'Your name'),
     name,
     createButton,
+    findButton,
     element('p', { className: 'or' }, 'or join a friend'),
     element('label', { htmlFor: 'code' }, 'Session code'),
     element('div', { className: 'join' }, code, joinButton),

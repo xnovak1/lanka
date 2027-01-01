@@ -1,4 +1,4 @@
-import { NOTHING_HELD, type Buttons } from '../shared/simulation/buttons.ts';
+import { BUTTONS, NOTHING_HELD, type Buttons } from '../shared/simulation/buttons.ts';
 import { STEPS_PER_SECOND } from '../shared/simulation/tuning.ts';
 
 /** Browsers send ahead by about their network delay. Anything beyond this makes no sense. */
@@ -10,10 +10,21 @@ export class PlayerInputs {
   #held = NOTHING_HELD;
   #heldSince = 0;
   #newest = 0;
+  #changedAt: number;
+
+  /** `step` is how many steps have been simulated. */
+  constructor(step = 0) {
+    this.#changedAt = step;
+  }
 
   /** The highest step for which an input has arrived. */
   get newest(): number {
     return this.#newest;
+  }
+
+  /** The last step at which the Player pressed or released something. */
+  get changedAt(): number {
+    return this.#changedAt;
   }
 
   /** Takes an input for a step, given how many steps have been simulated. */
@@ -33,6 +44,7 @@ export class PlayerInputs {
   }
 
   #hold(step: number, buttons: Buttons): void {
+    if (BUTTONS.some((button) => buttons[button] !== this.#held[button])) this.#changedAt = step;
     this.#held = buttons;
     this.#heldSince = step;
   }

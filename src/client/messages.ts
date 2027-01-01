@@ -18,5 +18,8 @@ export const RECONNECTING = 'You lost the connection. Reconnecting…';
 export const RETURNING = 'Returning to your Session…';
 export const SESSION_GONE =
   'Your Session no longer exists. The server may have restarted, or everyone was gone for too long. Create a new one.';
+export const REMOVED = 'The Host removed you from the Session.';
+/** In place of `session-not-found`, for whoever chose a Session from the list. */
+export const PUBLIC_SESSION_GONE = 'That Session has just ended. Choose another one.';
 export const REPLACED = 'You opened this Session in another tab or window, so it goes on there.';
 export const SERVER_CLOSING = 'The server is restarting, so your Session has ended. Create a new one in a minute.';

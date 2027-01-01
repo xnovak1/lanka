@@ -64,7 +64,7 @@ A player who dies takes over a trap and triggers it manually against those still
 
 ## Joining a game
 
-One player creates a room and shares a code or link. Others join without registering.
+One player creates a room and shares a code or link. Others join without registering. The host can also open the room to everyone, who then find it in a list.
 
 ## First prototype
 

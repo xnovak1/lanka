@@ -150,7 +150,12 @@ test('a moving Platform starts where it was placed in every Run', async () => {
     await run.play(2, []);
     rides.push(await watch(80));
     // The Run lasts a minute, which is not a whole number of ways back and forth.
-    await watch(3600 - run.state.step);
+    while (run.state.step < 3600) {
+      // Whoever does nothing at all for too long dies.
+      await run.play(2, ['crouch']);
+      await run.play(2, []);
+      await run.wait(Math.min(1200, 3600 - run.state.step));
+    }
     await run.finish();
   }
   expect(rides[1]).toEqual(rides[0]);

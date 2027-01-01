@@ -14,6 +14,8 @@ export class Connection implements PlayerLink {
   readonly #sessions: Sessions;
   readonly #rate: RateLimiter;
   #seat: { session: Session; player: Player } | undefined;
+  /** Set while this browser is shown the public Sessions. */
+  #stopListing: (() => void) | undefined;
 
   constructor(socket: WebSocket, sessions: Sessions, clock: Clock) {
     this.#socket = socket;
@@ -38,6 +40,13 @@ export class Connection implements PlayerLink {
     this.#socket.close(1000);
   }
 
+  /** The Host has taken the Player's place away. */
+  removed(): void {
+    this.#seat = undefined;
+    this.send({ type: 'removed' });
+    this.#socket.close(1000);
+  }
+
   #receive(text: string): void {
     if (!this.#rate.allow()) {
       this.#socket.close(1008, 'Too many messages');
@@ -54,8 +63,16 @@ export class Connection implements PlayerLink {
     } else if (message.type === 'create' || message.type === 'join' || message.type === 'rejoin') {
       if (this.#seat) this.#fail('invalid-message');
       else this.#enterSession(message);
+    } else if (message.type === 'list') {
+      if (this.#seat) this.#fail('invalid-message');
+      else this.#stopListing ??= this.#sessions.public.watch((sessions) => this.send({ type: 'public-sessions', sessions }));
     } else if (this.#seat) {
-      this.#seat.session.handle(this.#seat.player, message);
+      const { session, player } = this.#seat;
+      if (message.type === 'leave') {
+        this.#seat = undefined;
+        session.giveUpPlace(player);
+      } else if (message.type === 'remove') session.remove(message.playerId, player);
+      else session.handle(player, message);
     } else {
       this.#fail('invalid-message');
     }
@@ -72,7 +89,7 @@ export class Connection implements PlayerLink {
     const problem = nameProblem(name);
     if (problem) return this.#fail(problem);
 
-    const session = message.type === 'create' ? this.#sessions.create() : this.#sessions.find(message.code);
+    const session = message.type === 'create' ? this.#sessions.create(message.isPublic) : this.#sessions.find(message.code);
     if (!session) return this.#fail('session-not-found');
     this.#takeSeat(session, session.join(name, this));
   }
@@ -80,11 +97,18 @@ export class Connection implements PlayerLink {
   #takeSeat(session: Session, player: Player | ErrorCode): void {
     if (typeof player === 'string') return this.#fail(player);
     this.#seat = { session, player };
+    this.#endListing();
   }
 
   #leave(): void {
     if (this.#seat) this.#seat.session.leave(this.#seat.player);
     this.#seat = undefined;
+    this.#endListing();
+  }
+
+  #endListing(): void {
+    this.#stopListing?.();
+    this.#stopListing = undefined;
   }
 
   #fail(code: ErrorCode): void {

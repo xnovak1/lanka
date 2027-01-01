@@ -1,6 +1,6 @@
 # Lanka
 
-A browser party platformer in which up to 10 friends race across a shared map that they fill with traps between runs. Terms are defined in [GLOSSARY.md](GLOSSARY.md), decisions in [docs/adr/](docs/adr/).
+A browser party platformer in which up to 10 friends, or strangers who meet in a Public Session, race across a shared map that they fill with traps between runs. Terms are defined in [GLOSSARY.md](GLOSSARY.md), decisions in [docs/adr/](docs/adr/).
 
 ## Develop
 
@@ -40,6 +40,7 @@ src/
 │   ├── startServer.ts      # HTTP, health check, WebSocket, shutdown
 │   ├── Connection.ts       # one browser: validation, limits, entering a Session
 │   ├── Session.ts          # the Players under one code, and the current phase
+│   ├── PublicSessions.ts   # the list of Public Sessions, and who is looking at it
 │   ├── Match.ts            # the points, and which phase follows which
 │   ├── scoring.ts          # what a Run is worth
 │   └── phases/             # one file per phase of a Session
@@ -65,6 +66,9 @@ tests/
 
 - **New message:** add it to `protocol.ts`; a message from the browser also needs a parser in `parseClientMessage.ts`.
 - **Disconnecting:** during a Match a Player keeps their place, marked `away`, until the Lobby. A phase handles this in `playerLeft` and `playerReturned`. With nobody connected, a Match waits at the end of the phase (`session.moveOn`). The token of a Player goes to themselves only, never into a view or a log.
+- **Leaving for good:** whoever presses Leave, or is removed by the Host, loses their place at once, in any phase (`session.giveUpPlace`). Phases hear of it in `playerLeft` too. Their Items stay, so an `ownerId` can belong to nobody in the Session.
+- **Public Sessions:** a browser that sends `list` gets the list whenever it changes, until it enters a Session. What it shows of each Session is `session.publicView()`.
+- **Idle Players:** `RunPhase` lets whoever presses nothing for `IDLE_SECONDS` die. A test with a longer Run has to press something in between.
 - **New phase:** add its view to `PhaseView`, a file in `server/phases/`, its place in `Match.ts`, and its screen to `screenFor` in `client/main.ts`.
 - **Pixel art:** everything on the Map is painted in code on one grid, where a cell is 16 by 16 pixels. Paint an `Art` once with `texture` or `frames`, take the colours from `pixels/palette.ts`, and move things with `snap`. Only Traps are striped red and white.
 - **New Map:** draw it with letters in `shared/maps/` and list it in the `catalogue.ts` there, then give it a look in `client/game/looks/looks.ts`. `drawnMap` explains the letters. The Lobby makes its picture by itself. List its ways to the finish in `maps.test.ts`, which checks that each of them can be finished. It can have several finishes. If nobody can get across without building, set `needsPlatforms`, and every Offer has a Platform in it until somebody finishes for the first time. See `canyon.test.ts`.

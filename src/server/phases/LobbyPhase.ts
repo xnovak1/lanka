@@ -13,6 +13,13 @@ export interface MatchSettings {
 
 const DEFAULT_SETTINGS: MatchSettings = { rounds: DEFAULT_ROUNDS, map: DEFAULT_MAP };
 
+const HOST_MESSAGES = ['start', 'choose-rounds', 'choose-map', 'choose-access'] as const;
+type HostMessage = Extract<PhaseMessage, { type: (typeof HOST_MESSAGES)[number] }>;
+
+function isForHost(message: PhaseMessage): message is HostMessage {
+  return (HOST_MESSAGES as readonly string[]).includes(message.type);
+}
+
 export class LobbyPhase implements Phase {
   readonly #session: Session;
   #settings: MatchSettings;
@@ -30,7 +37,7 @@ export class LobbyPhase implements Phase {
   }
 
   handle(player: Player, message: PhaseMessage): void {
-    if (message.type !== 'start' && message.type !== 'choose-rounds' && message.type !== 'choose-map') return;
+    if (!isForHost(message)) return;
     if (player.id !== this.#session.hostId) {
       player.send({ type: 'error', code: 'not-host' });
       return;
@@ -39,8 +46,11 @@ export class LobbyPhase implements Phase {
       new Match(this.#session, this.#settings, this.#drawMap()).startRound();
       return;
     }
-    const { type, ...change } = message;
-    this.#settings = { ...this.#settings, ...change };
+    if (message.type === 'choose-access') this.#session.isPublic = message.isPublic;
+    else {
+      const { type, ...change } = message;
+      this.#settings = { ...this.#settings, ...change };
+    }
     this.#session.broadcastSession();
   }
 

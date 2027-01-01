@@ -65,9 +65,10 @@ export function createHud(playerId: PlayerId): Hud {
         round.textContent = isSuddenDeath ? 'Sudden Death' : `Round ${phase.round} of ${phase.rounds}`;
       } else outcome.textContent = '';
     },
-    receive({ state }) {
+    receive({ state, idleSecondsLeft }) {
       const own = state.runners[playerId];
       const absent = isLastRound ? NOT_IN_LAST_ROUND : NOT_IN_ROUND;
+      if (idleSecondsLeft !== undefined) return setText(outcome, `Move or you die in ${idleSecondsLeft}`);
       const hint = isSuddenDeath ? SUDDEN_DEATH[own ? 'running' : 'watching'] : own ? '' : absent;
       setText(outcome, own?.outcome ? OUTCOMES[own.outcome.type] : hint);
     },

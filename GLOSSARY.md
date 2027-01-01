@@ -7,11 +7,15 @@ A browser party platformer in which up to 10 friends race across a shared map th
 ### Playing together
 
 **Session**:
-A gathering of players under one join code. It outlives a single **Match**.
+A gathering of players under one join code. It outlives a single **Match**. It is private, so that only those with the code can join, unless the **Host** makes it a **Public Session**.
 _Avoid_: Room, game, server
 
+**Public Session**:
+A **Session** that anybody can find in a list and join without its code, for as long as it has a free place. Its code still works, but isn't shown.
+_Avoid_: Public lobby, open game
+
 **Host**:
-The **Player** who controls the settings and start of a **Session**.
+The **Player** who controls the settings and start of a **Session**, and who can remove other **Players** from it.
 _Avoid_: Owner, admin
 
 **Player**:
@@ -35,8 +39,12 @@ The part of a **Round** in which every **Player** chooses and places one **Item*
 _Avoid_: Edit phase, party box
 
 **Run**:
-The part of a **Round** in which **Players** race from the start to any finish with one life each. It has no time limit, and ends once everyone has finished or died.
+The part of a **Round** in which **Players** race from the start to any finish with one life each. It has no time limit, and ends once everyone has finished or died. An **Idle** **Player** dies.
 _Avoid_: Playing phase, race
+
+**Idle**:
+Having pressed and released nothing for 30 seconds of a **Run**.
+_Avoid_: AFK, inactive
 
 **Sudden Death**:
 One extra **Run**, without a **Building Phase**, between the **Players** tied for first.

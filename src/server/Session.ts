@@ -3,6 +3,7 @@ import {
   MAX_PLAYERS,
   type ErrorCode,
   type PlayerId,
+  type PublicSessionView,
   type ServerMessage,
   type SessionView,
 } from '../shared/protocol.ts';
@@ -16,10 +17,20 @@ import { PLAYER_COLORS } from './playerColors.ts';
 /** How long a Session waits for someone to come back once nobody is connected. */
 const EMPTY_MINUTES = 3;
 
+/** Hears what matters outside of a Session. */
+export interface SessionListener {
+  /** Something in `view()` has changed. */
+  changed(session: Session): void;
+  /** Nobody has been connected for a few minutes. */
+  ended(session: Session): void;
+}
+
 /** The Players gathered under one code, and the phase they are in. */
 export class Session {
   readonly code: string;
   readonly options: GameOptions;
+  /** Whether anybody can find this Session in the list. Call `broadcastSession` after changing it. */
+  isPublic: boolean;
   /** Everyone who has a place, in the order they joined. During a Match, some may be disconnected. */
   readonly players: Player[] = [];
   /** Who left last, without a place any more. They can return if there still is one. */
@@ -28,17 +39,17 @@ export class Session {
   #nextPlayerNumber = 1;
   #arrivals = 0;
   #phase: Phase = new LobbyPhase(this);
-  readonly #ended: () => void;
+  readonly #listener: SessionListener;
   #hasEnded = false;
   #cancelEnd: (() => void) | undefined;
   /** What follows the current phase, while that waits for somebody to be there. */
   #next: (() => void) | undefined;
 
-  /** `ended` is called when nobody has been connected for a few minutes. */
-  constructor(code: string, options: GameOptions, ended: () => void) {
+  constructor(code: string, options: GameOptions, listener: SessionListener, isPublic = false) {
     this.code = code;
     this.options = options;
-    this.#ended = ended;
+    this.#listener = listener;
+    this.isPublic = isPublic;
   }
 
   get hostId(): PlayerId {
@@ -89,11 +100,37 @@ export class Session {
     if (this.#hasEnded) return;
     player.disconnect();
     if (this.#phase.view().name === 'lobby') this.releasePlaces();
+    this.#hasGone(player);
+  }
+
+  /** The Player goes for good: somebody else can have their place, and only their Items stay. */
+  giveUpPlace(player: Player): void {
+    if (this.#hasEnded) return;
+    player.disconnect();
+    this.players.splice(this.players.indexOf(player), 1);
+    this.#hasGone(player);
+  }
+
+  /** One Player asks for another to lose their place, which only the Host may do. */
+  remove(id: PlayerId, by: Player): void {
+    if (this.#hasEnded) return;
+    if (by.id !== this.#hostId) {
+      by.send({ type: 'error', code: 'not-host' });
+      return;
+    }
+    // They may just have left.
+    const player = this.players.find((one) => one.id === id);
+    if (!player || player === by) return;
+    player.remove();
+    this.giveUpPlace(player);
+  }
+
+  #hasGone(player: Player): void {
     const { present } = this;
     if (present.length === 0) {
       this.#cancelEnd = this.options.clock.setTimeout(() => {
         this.end();
-        this.#ended();
+        this.#listener.ended(this);
       }, EMPTY_MINUTES * 60_000);
     } else if (player.id === this.#hostId) {
       this.#hostId = present.reduce((a, b) => (a.presentSince < b.presentSince ? a : b)).id;
@@ -146,14 +183,30 @@ export class Session {
   /** Call after any change to what `view()` returns. */
   broadcastSession(except?: Player): void {
     this.broadcast({ type: 'session', session: this.view() }, except);
+    this.#listener.changed(this);
   }
 
   view(): SessionView {
     return {
       code: this.code,
+      isPublic: this.isPublic,
       hostId: this.#hostId,
       players: this.players.map((player) => player.view()),
       phase: this.#phase.view(),
+    };
+  }
+
+  /** How the list of public Sessions shows this one, if it belongs there: somebody is here, and there is room for more. */
+  publicView(): PublicSessionView | undefined {
+    const host = this.present.find(({ id }) => id === this.#hostId);
+    if (!this.isPublic || !host || this.players.length >= MAX_PLAYERS) return undefined;
+    const phase = this.#phase.view();
+    return {
+      code: this.code,
+      hostName: host.name,
+      players: this.players.length,
+      map: phase.map,
+      ...('round' in phase && { playing: { round: phase.round, rounds: phase.rounds } }),
     };
   }
 
