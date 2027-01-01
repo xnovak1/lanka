@@ -12,6 +12,7 @@ import { LASER, STEPS_PER_SECOND } from '../../shared/simulation/tuning.ts';
 /** Something in a Run that is worth a sound or an effect. */
 export type RunEvent =
   | { type: 'jumped' | 'finished' | 'warped'; playerId: PlayerId; body: Body }
+  /** Idle Players count as disconnected. */
   | { type: 'died'; playerId: PlayerId; body: Body; cause: 'trap' | 'pit' | 'disconnected' }
   /** A spring launched somebody. */
   | { type: 'sprang'; item: PlacedItem }

@@ -68,9 +68,9 @@ test('Players who finish in the same step share the better place', async () => {
   ]);
 });
 
-test('a Run has no time limit', async () => {
+test('a Run has no time limit for those who play', async () => {
   run = await TestRun.start({ map: FLAT });
-  await run.wait(5 * 60 * 60);
+  for (let seconds = 0; seconds < 5 * 60; seconds += 20) await run.play(20 * 60, seconds % 40 ? ['crouch'] : []);
   expect(run.outcome()).toBeUndefined();
   while (!run.outcome()) await run.play(2, ['right']);
 

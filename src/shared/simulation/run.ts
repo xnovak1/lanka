@@ -56,7 +56,7 @@ export interface Outcome {
   readonly step: number;
   /**
    * The Item Owners of what killed the Player: one for a Trap, one or two for a Combo, and none for a part of
-   * the Map. Missing if it was the pit.
+   * the Map. Missing if it was the pit, or if the Player was idle or disconnected.
    */
   readonly trapOwnerIds?: readonly PlayerId[];
 }

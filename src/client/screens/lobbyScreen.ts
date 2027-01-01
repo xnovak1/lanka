@@ -1,8 +1,8 @@
-import { ROUND_COUNTS, type PlayerView, type RoundCount, type SessionView } from '../../shared/protocol.ts';
+import { ROUND_COUNTS, type RoundCount, type SessionView } from '../../shared/protocol.ts';
 import { element } from '../element.ts';
 import { sessionLink } from '../sessionLink.ts';
 import { createMapPicker } from './mapPicker.ts';
-import { playerLabel } from './playerLabel.ts';
+import { createPlayerList } from './playerList.ts';
 import type { ScreenFactory } from './Screen.ts';
 
 const CONTROLS = [
@@ -15,7 +15,7 @@ const CONTROLS = [
 ] as const;
 
 /** Who is here, how to invite more, and the Host's start button. */
-export const lobbyScreen: ScreenFactory = ({ playerId, session, send }) => {
+export const lobbyScreen: ScreenFactory = ({ playerId, session, send, leave }) => {
   const link = element('input', {
     id: 'link',
     readOnly: true,
@@ -35,8 +35,25 @@ export const lobbyScreen: ScreenFactory = ({ playerId, session, send }) => {
     }
   });
 
+  const share = element(
+    'div',
+    { className: 'share' },
+    element('span', { className: 'code' }, session.code),
+    element('div', { className: 'link' }, link, copyButton),
+  );
+  const listed = element('p', { className: 'listed' }, 'Everyone can find this Session under “Find a public Session”.');
+  const access = element(
+    'select',
+    { id: 'access' },
+    element('option', { value: 'private' }, 'Only with the code'),
+    element('option', { value: 'public' }, 'Everyone'),
+  );
+  access.addEventListener('change', () => send({ type: 'choose-access', isPublic: access.value === 'public' }));
+  const leaveButton = element('button', { type: 'button' }, 'Leave');
+  leaveButton.addEventListener('click', leave);
+
   const playersHeading = element('h2');
-  const players = element('ul', { className: 'players' });
+  const players = createPlayerList(playerId, send);
   const controls = element('dl', { className: 'controls' });
   for (const [keys, action] of CONTROLS) {
     controls.append(element('dt', {}, keys), element('dd', {}, action));
@@ -60,14 +77,10 @@ export const lobbyScreen: ScreenFactory = ({ playerId, session, send }) => {
   const root = element(
     'section',
     { className: 'card wide lobby' },
-    element('h2', {}, 'Session code'),
-    element(
-      'div',
-      { className: 'share' },
-      element('span', { className: 'code' }, session.code),
-      element('div', { className: 'link' }, link, copyButton),
-    ),
-    element('div', { className: 'present' }, playersHeading, players),
+    element('div', { className: 'access' }, element('label', { htmlFor: 'access' }, 'Who can join'), access, leaveButton),
+    share,
+    listed,
+    element('div', { className: 'present' }, playersHeading, players.root),
     maps.root,
     element('div', { className: 'begin' }, element('label', { htmlFor: 'rounds' }, 'Rounds'), rounds, startButton, waiting),
     element('h2', {}, 'Controls'),
@@ -76,24 +89,20 @@ export const lobbyScreen: ScreenFactory = ({ playerId, session, send }) => {
 
   const update = (current: SessionView) => {
     playersHeading.textContent = `Players (${current.players.length})`;
-    players.replaceChildren(...current.players.map((player) => playerRow(player, current, playerId)));
+    players.update(current);
     const isHost = current.hostId === playerId;
     if (current.phase.name === 'lobby') {
       rounds.value = String(current.phase.rounds);
       maps.update(current.phase.map, isHost);
     }
     rounds.disabled = !isHost;
+    access.value = current.isPublic ? 'public' : 'private';
+    access.disabled = !isHost;
+    share.hidden = current.isPublic;
+    listed.hidden = !current.isPublic;
     startButton.hidden = !isHost;
     waiting.hidden = isHost;
   };
   update(session);
   return { root, update };
 };
-
-function playerRow(player: PlayerView, session: SessionView, playerId: string): HTMLLIElement {
-  const tags = [
-    ...(player.id === session.hostId ? ['Host'] : []),
-    ...(player.id === playerId ? ['You'] : []),
-  ];
-  return element('li', {}, ...playerLabel(player, ...tags));
-}

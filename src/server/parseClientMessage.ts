@@ -11,7 +11,10 @@ type Parsers = {
 
 /** One parser per message type. Each checks every field and copies only the known ones. */
 const parsers: Parsers = {
-  create: ({ name }) => (typeof name === 'string' ? { type: 'create', name } : undefined),
+  create: ({ name, isPublic }) => {
+    if (typeof name !== 'string' || (isPublic !== undefined && isPublic !== true)) return undefined;
+    return { type: 'create', name, ...(isPublic && { isPublic }) };
+  },
   join: ({ code, name }) =>
     typeof code === 'string' && typeof name === 'string' ? { type: 'join', code, name } : undefined,
   rejoin: ({ code, token }) =>
@@ -21,7 +24,12 @@ const parsers: Parsers = {
     return rounds && { type: 'choose-rounds', rounds };
   },
   'choose-map': ({ map }) => (map === 'random' || isMapId(map) ? { type: 'choose-map', map } : undefined),
+  'choose-access': ({ isPublic }) =>
+    typeof isPublic === 'boolean' ? { type: 'choose-access', isPublic } : undefined,
   start: () => ({ type: 'start' }),
+  remove: ({ playerId }) => (typeof playerId === 'string' ? { type: 'remove', playerId } : undefined),
+  leave: () => ({ type: 'leave' }),
+  list: () => ({ type: 'list' }),
   place: ({ item, x, y, rotation }) => {
     const aim = parseAim({ type: item, x, y, rotation });
     return aim && { type: 'place', item: aim.type, x: aim.x, y: aim.y, rotation: aim.rotation };

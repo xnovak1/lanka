@@ -247,7 +247,8 @@ export class RoundScene extends Phaser.Scene {
       character.show(runner.body);
     }
     for (const [id, character] of this.#characters) {
-      if (runners[id]) continue;
+      // Whoever has left for good is still part of the Run.
+      if (runners[id] && this.#session.players.some((player) => player.id === id)) continue;
       character.destroy();
       this.#characters.delete(id);
     }

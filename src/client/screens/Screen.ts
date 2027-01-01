@@ -5,6 +5,8 @@ export interface SessionContext {
   playerId: PlayerId;
   session: SessionView;
   send(message: ClientMessage): void;
+  /** Gives up the own place, and goes to the home page. */
+  leave(): void;
   /** How many milliseconds a message takes to the server and back, once that is known. */
   roundTrip(): number | undefined;
 }

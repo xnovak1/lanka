@@ -48,7 +48,7 @@ test('two Players meet in a Session and play a Round of a Match', async ({ serve
   await friend.getByLabel('Your name').press('Enter');
 
   await expect(friend.getByRole('listitem')).toHaveText(['<b>Ana</b>Host', 'BenYou']);
-  await expect(host.getByRole('listitem')).toHaveText(['<b>Ana</b>HostYou', 'Ben']);
+  await expect(host.getByRole('listitem')).toHaveText(['<b>Ana</b>HostYou', 'BenRemove']);
   await expect(friend.getByRole('button', { name: 'Start the Match' })).toBeHidden();
 
   await expect(host.getByLabel('Rounds')).toHaveValue('20');

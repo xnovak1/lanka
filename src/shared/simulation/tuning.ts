@@ -75,6 +75,11 @@ export const BUILDING_SECONDS = 20;
 export const SCORES_SECONDS = 5;
 export const FINAL_SECONDS = 10;
 
+/** Whoever presses and releases nothing for this long during a Run dies, so that nobody has to wait for them. */
+export const IDLE_SECONDS = 30;
+/** For this long before that, they are warned. */
+export const IDLE_WARNING_SECONDS = 10;
+
 export const FINISH_POINTS = 100;
 /** For the first, second and third to finish a Run. */
 export const PLACE_BONUSES: readonly number[] = [50, 30, 15];

@@ -6,6 +6,7 @@ import { ERROR_MESSAGES } from '../messages.ts';
 import { withAim } from '../netcode/withAim.ts';
 import { onMuteChange } from '../sound/mutePreference.ts';
 import { createHud } from './hud.ts';
+import { createMatchMenu } from './matchMenu.ts';
 import { createOfferPanel } from './offerPanel.ts';
 import { scoreBoard } from './scoreBoard.ts';
 import type { ScreenFactory } from './Screen.ts';
@@ -24,7 +25,8 @@ export const matchScreen: ScreenFactory = (context) => {
     game?.hold(type);
   });
   const results = element('div', { className: 'results' });
-  const root = element('section', { className: 'game' }, canvas, hud.root, building.root, results);
+  const menu = createMatchMenu(context);
+  const root = element('section', { className: 'game' }, canvas, hud.root, building.root, results, menu.root);
   let session: SessionView = context.session;
   let game: LankaGame | undefined;
   let destroyed = false;
@@ -48,6 +50,7 @@ export const matchScreen: ScreenFactory = (context) => {
     game?.update(current);
     hud.update(current);
     building.update(current);
+    menu.update(current);
     const { phase } = current;
     const showsResults = phase.name === 'scores' || phase.name === 'final';
     results.replaceChildren(...(showsResults ? [scoreBoard(phase, playerId)] : []));

@@ -1,19 +1,14 @@
 import { element } from '../element.ts';
 import { onMuteChange, toggleMute } from '../sound/mutePreference.ts';
+import { pixelIcon } from './pixelIcon.ts';
 
 const SPEAKER = ['....K.....', '...KK.....', 'KKKKK.....', 'KKKKK.....', 'KKKKK.....', 'KKKKK.....', '...KK.....', '....K.....'];
 const WAVES = ['.......K..', '........K.', '......K..K', '.......K.K', '.......K.K', '......K..K', '........K.', '.......K..'];
 const CROSS = ['..........', '..........', '......K..K', '.......KK.', '.......KK.', '......K..K', '..........', '..........'];
 
-function pixels(rows: readonly string[]): string {
-  return rows
-    .flatMap((row, y) => [...row].flatMap((letter, x) => (letter === 'K' ? [`M${x} ${y}h1v1h-1z`] : [])))
-    .join('');
-}
-
 /** Turns all sounds off and on. It is on every screen. */
 export function muteButton(): HTMLButtonElement {
-  const button = element('button', { type: 'button', className: 'mute', ariaLabel: 'Mute' });
+  const button = element('button', { type: 'button', className: 'corner mute', ariaLabel: 'Mute' });
   button.addEventListener('click', (event) => {
     toggleMute();
     // Otherwise the space bar would press it again instead of only jumping. Keyboards click with detail 0.
@@ -22,7 +17,7 @@ export function muteButton(): HTMLButtonElement {
   onMuteChange((isMuted) => {
     button.ariaPressed = String(isMuted);
     button.title = isMuted ? 'Turn the sound on' : 'Turn the sound off';
-    button.innerHTML = `<svg viewBox="0 0 10 8" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true"><path d="${pixels(SPEAKER)}${pixels(isMuted ? CROSS : WAVES)}"/></svg>`;
+    button.innerHTML = pixelIcon(SPEAKER, isMuted ? CROSS : WAVES);
   });
   return button;
 }

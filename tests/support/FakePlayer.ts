@@ -1,5 +1,5 @@
 import { WebSocket } from 'ws';
-import type { ClientMessage, ServerMessage, SessionView } from '../../src/shared/protocol.ts';
+import type { ClientMessage, PublicSessionView, ServerMessage, SessionView } from '../../src/shared/protocol.ts';
 
 type MessageOf<T extends ServerMessage['type']> = Extract<ServerMessage, { type: T }>;
 
@@ -79,9 +79,16 @@ export class FakePlayer {
     return (await this.next('session', (message) => matches(message.session))).session;
   }
 
-  async create(name: string): Promise<MessageOf<'joined'>> {
-    this.send({ type: 'create', name });
+  async create(name: string, isPublic = false): Promise<MessageOf<'joined'>> {
+    this.send({ type: 'create', name, ...(isPublic && { isPublic }) });
     return this.next('joined');
+  }
+
+  /** The next list of public Sessions that matches. Ask for it once with `list`. */
+  async publicSessions(
+    matches: (sessions: readonly PublicSessionView[]) => boolean = () => true,
+  ): Promise<readonly PublicSessionView[]> {
+    return (await this.next('public-sessions', ({ sessions }) => matches(sessions))).sessions;
   }
 
   async join(code: string, name: string): Promise<MessageOf<'joined'>> {
